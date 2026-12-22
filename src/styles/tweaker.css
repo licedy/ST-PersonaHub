@@ -1,4 +1,4 @@
-/* 角色/聊天级微调补丁、常用条目库、LCS 差异高亮与内嵌抽屉样式 */
+/* 角色/聊天级微调补丁、常用条目库、LCS 差异高亮与内嵌抽屉样式（浅色/深色美化全面自适应） */
 
 .phub-subtabs {
   display: flex;
@@ -11,31 +11,42 @@
   padding: 6px 11px;
   border-radius: 6px;
   border: 1px solid var(--phub-border);
-  background: transparent;
+  background: var(--phub-surface);
   color: var(--phub-muted);
   font-size: 0.83rem;
+  font-weight: 500;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.phub-subtab:hover {
+  color: var(--phub-text);
+  background: var(--phub-surface-hover);
+  border-color: var(--phub-accent);
 }
 
 .phub-subtab.active {
-  color: var(--phub-text);
+  color: var(--phub-accent-ink);
   border-color: var(--phub-accent);
   background: var(--phub-accent-bg);
   font-weight: 600;
 }
 
 .phub-subtab-accent {
-  color: var(--phub-accent);
+  color: var(--phub-accent-ink);
 }
 
 .phub-count-badge {
   font-size: 0.74rem;
+  font-weight: 600;
   padding: 0 6px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--phub-surface-hover);
+  color: var(--phub-text);
+  border: 1px solid var(--phub-border);
 }
 
 .phub-context-pill {
@@ -44,10 +55,11 @@
   flex-wrap: wrap;
   gap: 6px;
   font-size: 0.85rem;
+  color: var(--phub-text);
 }
 
 .phub-sep {
-  opacity: 0.4;
+  opacity: 0.45;
 }
 
 .phub-hint-line {
@@ -61,6 +73,7 @@
   border-radius: 8px;
   border: 1px solid var(--phub-accent);
   background: var(--phub-accent-bg);
+  color: var(--phub-text);
   font-size: 0.85rem;
   margin-bottom: 12px;
   display: flex;
@@ -80,10 +93,11 @@
   border-radius: 7px;
   border: 1px solid var(--phub-border);
   background: var(--phub-surface);
+  color: var(--phub-text);
 }
 
 .phub-patch-card.is-disabled {
-  opacity: 0.52;
+  opacity: 0.55;
 }
 
 .phub-patch-card.is-selected {
@@ -105,6 +119,7 @@
 .phub-patch-title {
   font-weight: 600;
   font-size: 0.89rem;
+  color: var(--phub-text);
 }
 
 .phub-patch-preview {
@@ -129,27 +144,49 @@
   padding: 2px 6px;
   border-radius: 4px;
   white-space: nowrap;
-  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--phub-border);
+  background: var(--phub-surface-hover);
+  color: var(--phub-text);
 }
 
 .phub-type-append {
-  background: rgba(76, 175, 80, 0.2);
-  color: #a5eab0;
+  background: rgba(56, 142, 60, 0.18);
+  border-color: rgba(56, 142, 60, 0.42);
+  color: #81c784;
 }
 
 .phub-type-prepend {
-  background: rgba(100, 181, 246, 0.2);
-  color: #a8d8ff;
+  background: rgba(25, 118, 210, 0.18);
+  border-color: rgba(25, 118, 210, 0.42);
+  color: #64b5f6;
 }
 
 .phub-type-replace {
-  background: rgba(255, 183, 77, 0.22);
-  color: #ffd89a;
+  background: rgba(230, 145, 0, 0.18);
+  border-color: rgba(230, 145, 0, 0.45);
+  color: #ffb74d;
 }
 
 .phub-type-delete {
-  background: rgba(239, 83, 80, 0.22);
-  color: #ffb3b3;
+  background: rgba(211, 47, 47, 0.18);
+  border-color: rgba(211, 47, 47, 0.45);
+  color: #ef9a9a;
+}
+
+.phub-modal-overlay[data-color-mode="light"] .phub-type-append {
+  color: #1b5e20;
+}
+
+.phub-modal-overlay[data-color-mode="light"] .phub-type-prepend {
+  color: #0d47a1;
+}
+
+.phub-modal-overlay[data-color-mode="light"] .phub-type-replace {
+  color: #8d4e00;
+}
+
+.phub-modal-overlay[data-color-mode="light"] .phub-type-delete {
+  color: #b71c1c;
 }
 
 .phub-chip-grid {
@@ -165,7 +202,8 @@
   padding: 12px;
   border: 1px solid var(--phub-border);
   border-radius: 8px;
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--phub-input-bg);
+  color: var(--phub-text);
   font-size: 0.84rem;
   line-height: 1.6;
 }
@@ -177,28 +215,46 @@
 
 .phub-diff-del {
   text-decoration: line-through;
-  color: #ff9e9e;
-  background: rgba(244, 67, 54, 0.13);
+  color: #ff8a80;
+  background: rgba(229, 57, 53, 0.15);
   padding: 1px 4px;
   border-radius: 3px;
 }
 
 .phub-diff-add {
   font-weight: 600;
-  color: #a9f0af;
-  background: rgba(76, 175, 80, 0.15);
+  color: #81c784;
+  background: rgba(67, 160, 71, 0.16);
   padding: 1px 4px;
   border-radius: 3px;
 }
 
+.phub-modal-overlay[data-color-mode="light"] .phub-diff-del {
+  color: #b71c1c;
+  background: rgba(211, 47, 47, 0.12);
+}
+
+.phub-modal-overlay[data-color-mode="light"] .phub-diff-add {
+  color: #1b5e20;
+  background: rgba(46, 125, 50, 0.13);
+}
+
 .phub-legend-del {
   text-decoration: line-through;
-  color: #ff9e9e;
+  color: #ef5350;
+}
+
+.phub-modal-overlay[data-color-mode="light"] .phub-legend-del {
+  color: #b71c1c;
 }
 
 .phub-legend-add {
   font-weight: 600;
-  color: #a9f0af;
+  color: #4caf50;
+}
+
+.phub-modal-overlay[data-color-mode="light"] .phub-legend-add {
+  color: #1b5e20;
 }
 
 .phub-inline-drawer {
@@ -214,7 +270,7 @@
 
 .phub-drawer-status {
   font-size: 0.84rem;
-  opacity: 0.88;
+  opacity: 0.9;
 }
 
 .phub-drawer-actions {

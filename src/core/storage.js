@@ -100,6 +100,7 @@ export function createDefaultSettings() {
       viewMode: 'card', // 'card' | 'compact'
       activeTag: 'all',
       theme: 'st', // 'st' | 'cozy' | 'night'
+      modalOpacity: 96, // 80 - 100 (%) 不透明度兜底，防止透明美化看不清字
       enhanceNativePanel: true,
       showTweakerDrawer: true,
     },
@@ -117,6 +118,12 @@ export function createDefaultSettings() {
       chats: {},
     },
   };
+}
+
+function isLegacyV010DefaultTemplate(tpl) {
+  if (typeof tpl !== 'string') return false;
+  const trimmed = tpl.trim();
+  return trimmed.startsWith('基本信息:') && trimmed.includes('发型与眸色:') && trimmed.includes('行为小习惯:');
 }
 
 export function normalizeSettings(raw) {
@@ -160,6 +167,18 @@ export function normalizeSettings(raw) {
         }))
     : [];
 
+  const rawOpacity = Number(uiRaw.modalOpacity);
+  const modalOpacity = Number.isFinite(rawOpacity)
+    ? Math.min(100, Math.max(80, Math.round(rawOpacity)))
+    : 96;
+
+  const resolvedTemplate =
+    typeof weaverRaw.template === 'string' &&
+    weaverRaw.template.trim() &&
+    !isLegacyV010DefaultTemplate(weaverRaw.template)
+      ? weaverRaw.template
+      : DEFAULT_USER_YAML_TEMPLATE;
+
   return {
     schemaVersion: 1,
     api: {
@@ -199,15 +218,13 @@ export function normalizeSettings(raw) {
         uiRaw.theme === 'cozy' || uiRaw.theme === 'night' || uiRaw.theme === 'st'
           ? uiRaw.theme
           : 'st',
+      modalOpacity,
       enhanceNativePanel: uiRaw.enhanceNativePanel !== false,
       showTweakerDrawer: uiRaw.showTweakerDrawer !== false,
     },
     personaMeta,
     weaver: {
-      template:
-        typeof weaverRaw.template === 'string' && weaverRaw.template.trim()
-          ? weaverRaw.template
-          : DEFAULT_USER_YAML_TEMPLATE,
+      template: resolvedTemplate,
       lastPrompt: typeof weaverRaw.lastPrompt === 'string' ? weaverRaw.lastPrompt : '',
       includeCharContext: weaverRaw.includeCharContext !== false,
       drafts,

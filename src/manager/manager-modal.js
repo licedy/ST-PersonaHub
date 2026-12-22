@@ -57,19 +57,22 @@ import {
   syncPersonaToWorldBook,
 } from '../weaver/worldinfo-sync.js';
 import { mountTweakerWorkbench, escapeHtml } from '../tweaker/tweaker-ui.js';
+import { applyAdaptiveThemeVars } from '../core/theme-sync.js';
 
 let activeModalEl = null;
 
-export function openPersonaHubModal(initialTab = 'personas', tweakerSubTab = 'character') {
+export function openPersonaHubModal(initialTab = 'personas', subOption = 'character') {
   if (typeof document === 'undefined') return;
   if (activeModalEl) {
     activeModalEl.remove();
     activeModalEl = null;
   }
 
+  const startInRefine = initialTab === 'weaver' && subOption === 'refine';
+
   const state = {
     tab: initialTab, // 'personas' | 'weaver' | 'tweaker' | 'settings'
-    tweakerSubTab,
+    tweakerSubTab: initialTab === 'tweaker' && subOption ? subOption : 'character',
     // Personas tab state
     searchQuery: '',
     editingAvatarId: null,
@@ -80,13 +83,13 @@ export function openPersonaHubModal(initialTab = 'personas', tweakerSubTab = 'ch
     newPersonaName: '',
     newPersonaDesc: '',
     // Weaver tab state
-    weaverMode: 'generate', // 'generate' | 'refine'
+    weaverMode: startInRefine ? 'refine' : 'generate', // 'generate' | 'refine'
     weaverInput: getSettings().weaver.lastPrompt || '',
     weaverShowTemplate: false,
     weaverLoading: false,
     weaverAbort: null,
     weaverOutput: '',
-    weaverBaseForDiff: '',
+    weaverBaseForDiff: startInRefine ? getNativePersonasSnapshot().activeDescription || '' : '',
     diffBlocks: null,
     showDrafts: false,
     worldBooks: [],
@@ -138,7 +141,7 @@ export function openPersonaHubModal(initialTab = 'personas', tweakerSubTab = 'ch
 
   function render() {
     const settings = getSettings();
-    overlay.dataset.theme = settings.ui.theme || 'st';
+    applyAdaptiveThemeVars(overlay, settings.ui);
     const apiSummary = resolveActiveApiSummary();
 
     overlay.innerHTML = `
@@ -956,10 +959,14 @@ export function openPersonaHubModal(initialTab = 'personas', tweakerSubTab = 'ch
             <div class="phub-field">
               <label>工作台配色主题</label>
               <select class="phub-select" id="phub-ui-theme">
-                <option value="st" ${settings.ui.theme === 'st' ? 'selected' : ''}>跟随酒馆 SmartTheme 原生主题</option>
+                <option value="st" ${settings.ui.theme === 'st' ? 'selected' : ''}>自适应跟随酒馆当前美化主题（推荐）</option>
                 <option value="cozy" ${settings.ui.theme === 'cozy' ? 'selected' : ''}>暖棕羊皮纸 (Cozy Warm)</option>
                 <option value="night" ${settings.ui.theme === 'night' ? 'selected' : ''}>静谧深夜蓝 (Deep Night)</option>
               </select>
+            </div>
+            <div class="phub-field">
+              <label>弹窗背景不透明度兜底：<span id="phub-opacity-val">${escapeHtml(settings.ui.modalOpacity ?? 96)}%</span>（防透明 UI 透字）</label>
+              <input type="range" min="80" max="100" step="1" id="phub-ui-opacity" value="${escapeHtml(settings.ui.modalOpacity ?? 96)}" />
             </div>
           </div>
           <label class="phub-checkbox-inline">
@@ -1008,6 +1015,18 @@ export function openPersonaHubModal(initialTab = 'personas', tweakerSubTab = 'ch
       settings.ui.theme = e.target.value;
       saveSettings('ui-theme');
       render();
+    });
+
+    bodyEl.querySelector('#phub-ui-opacity')?.addEventListener('input', (e) => {
+      const val = Math.min(100, Math.max(80, Number(e.target.value) || 96));
+      settings.ui.modalOpacity = val;
+      const label = bodyEl.querySelector('#phub-opacity-val');
+      if (label) label.textContent = `${val}%`;
+      applyAdaptiveThemeVars(overlay, settings.ui);
+    });
+
+    bodyEl.querySelector('#phub-ui-opacity')?.addEventListener('change', () => {
+      saveSettings('ui-opacity');
     });
 
     bodyEl.querySelector('#phub-ui-enhance-native')?.addEventListener('change', (e) => {

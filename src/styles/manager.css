@@ -1,4 +1,4 @@
-/* User 面板增强栏、人设库卡片/紧凑视图与渠道选择卡片样式 */
+/* User 面板增强栏、人设润色快捷入口、人设库卡片/紧凑视图与渠道选择卡片样式 */
 
 .phub-search-wrap {
   position: relative;
@@ -31,18 +31,21 @@
 .phub-filter-chip {
   padding: 4px 10px;
   border-radius: 6px;
-  border: 1px solid var(--phub-border, var(--SmartThemeBorderColor));
-  background: transparent;
-  color: inherit;
+  border: 1px solid var(--phub-border, var(--SmartThemeBorderColor, rgba(128, 128, 128, 0.3)));
+  background: var(--phub-surface, transparent);
+  color: var(--phub-text, inherit);
   font-size: 0.8rem;
   cursor: pointer;
-  opacity: 0.8;
+}
+
+.phub-filter-chip:hover {
+  border-color: var(--phub-accent, var(--SmartThemeQuoteColor));
 }
 
 .phub-filter-chip.active {
-  opacity: 1;
-  border-color: var(--phub-accent, #7aa2f7);
+  border-color: var(--phub-accent, var(--SmartThemeQuoteColor, #7aa2f7));
   background: var(--phub-accent-bg, rgba(122, 162, 247, 0.16));
+  color: var(--phub-accent-ink, inherit);
   font-weight: 600;
 }
 
@@ -85,7 +88,8 @@
   border-radius: 8px;
   object-fit: cover;
   flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--phub-surface-hover);
+  border: 1px solid var(--phub-border);
 }
 
 .phub-persona-grid.is-compact .phub-avatar {
@@ -108,6 +112,7 @@
 .phub-persona-name {
   font-weight: 700;
   font-size: 0.94rem;
+  color: var(--phub-text);
 }
 
 .phub-persona-sub {
@@ -138,32 +143,47 @@
 
 .phub-mini-badge {
   font-size: 0.72rem;
+  font-weight: 600;
   padding: 1px 6px;
   border-radius: 4px;
   border: 1px solid var(--phub-border);
+  background: var(--phub-surface-hover);
+  color: var(--phub-text);
   white-space: nowrap;
 }
 
 .phub-badge-active {
-  background: rgba(76, 175, 80, 0.18);
-  border-color: rgba(76, 175, 80, 0.5);
-  color: #9be79e;
+  background: rgba(56, 142, 60, 0.16);
+  border-color: rgba(56, 142, 60, 0.45);
+  color: #66bb6a;
+}
+
+.phub-modal-overlay[data-color-mode="light"] .phub-badge-active {
+  color: #1b5e20;
+  background: rgba(56, 142, 60, 0.14);
 }
 
 .phub-badge-lock {
-  background: rgba(255, 183, 77, 0.18);
-  border-color: rgba(255, 183, 77, 0.45);
-  color: #ffd591;
+  background: rgba(230, 145, 0, 0.16);
+  border-color: rgba(230, 145, 0, 0.45);
+  color: #ffb74d;
+}
+
+.phub-modal-overlay[data-color-mode="light"] .phub-badge-lock {
+  color: #8d4e00;
+  background: rgba(230, 145, 0, 0.15);
 }
 
 .phub-badge-char {
   background: var(--phub-accent-bg);
   border-color: var(--phub-accent);
+  color: var(--phub-accent-ink);
 }
 
 .phub-badge-pin {
-  background: rgba(224, 159, 103, 0.2);
-  border-color: rgba(224, 159, 103, 0.5);
+  background: rgba(216, 122, 56, 0.18);
+  border-color: rgba(216, 122, 56, 0.48);
+  color: var(--phub-text);
 }
 
 .phub-tag-row,
@@ -178,7 +198,9 @@
   font-size: 0.72rem;
   padding: 1px 6px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--phub-border, rgba(128, 128, 128, 0.24));
+  background: var(--phub-surface-hover, rgba(128, 128, 128, 0.12));
+  color: var(--phub-text, inherit);
 }
 
 /* 渠道模式单选卡片 */
@@ -196,7 +218,12 @@
   border: 1px solid var(--phub-border);
   border-radius: 8px;
   cursor: pointer;
-  background: rgba(0, 0, 0, 0.15);
+  background: var(--phub-surface);
+  color: var(--phub-text);
+}
+
+.phub-radio-card:hover {
+  background: var(--phub-surface-hover);
 }
 
 .phub-radio-card.active {
@@ -208,9 +235,9 @@
 .phub-native-bar {
   margin: 8px 0 10px;
   padding: 8px 10px;
-  border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.15));
+  border: 1px solid var(--SmartThemeBorderColor, rgba(128, 128, 128, 0.25));
   border-radius: 8px;
-  background: var(--SmartThemeBlurTintColor, rgba(0, 0, 0, 0.15));
+  background: color-mix(in srgb, var(--SmartThemeBlurTintColor, rgba(128, 128, 128, 0.12)) 88%, var(--SmartThemeBodyColor, #888) 4%);
 }
 
 .phub-native-bar-top {
@@ -234,6 +261,31 @@
   align-items: center;
   gap: 5px;
   white-space: nowrap;
+}
+
+/* 用户设定描述前的「人设润色」内联快捷按钮 */
+.phub-quick-refine-btn {
+  width: auto !important;
+  min-width: unset !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px !important;
+  margin: 0 7px 0 0 !important;
+  font-size: 0.82rem !important;
+  font-weight: 600;
+  line-height: 1.45;
+  border-radius: 6px !important;
+  vertical-align: middle;
+  cursor: pointer;
+  white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--SmartThemeQuoteColor, #d47494) 50%, var(--SmartThemeBorderColor, rgba(128, 128, 128, 0.3))) !important;
+  background: color-mix(in srgb, var(--SmartThemeQuoteColor, #d47494) 14%, var(--SmartThemeBlurTintColor, rgba(128, 128, 128, 0.1))) !important;
+  color: var(--SmartThemeBodyColor, inherit) !important;
+}
+
+.phub-quick-refine-btn:hover {
+  background: color-mix(in srgb, var(--SmartThemeQuoteColor, #d47494) 26%, var(--SmartThemeBlurTintColor, rgba(128, 128, 128, 0.15))) !important;
 }
 
 .phub-native-compact .avatar-container {

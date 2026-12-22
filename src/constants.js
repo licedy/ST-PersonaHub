@@ -1,7 +1,7 @@
 export const PLUGIN_ID = 'st_persona_hub';
 export const PLUGIN_FOLDER_NAME = 'st-persona-hub';
 export const PLUGIN_DISPLAY_NAME = 'Persona Hub (User人设管家)';
-export const PLUGIN_VERSION = '0.1.0';
+export const PLUGIN_VERSION = '0.1.1';
 
 // 柏宝箱 (ST-BaiBai-Tools) / 柏宝书 (ST-BaiBai-Book) 共享副 API 渠道协议常量
 export const BAIBAI_SHARED_CHANNELS_KEY = 'baibai_api_channels';
@@ -12,32 +12,85 @@ export const BAIBAI_SHARED_SCHEMA_VERSION = 1;
 // 插件内部响应式状态通知事件（用于 0 刷新切换角色/聊天时同步所有面板与角标）
 export const PHUB_STATE_CHANGED_EVENT = 'st-persona-hub:state-changed';
 
-export const DEFAULT_USER_YAML_TEMPLATE = `基本信息:
-  姓名: "{{user}}"
-  年龄: 
-  性别: 
-  身高: 
-  身份: 
-外貌与衣着:
-  发型与眸色: 
-  体态特征: 
-  日常穿搭: 
-性格与习惯:
-  核心性格: 
-  说话风格: 
-  行为小习惯: 
-背景与关系:
-  过往经历: 
-  当前处境: 
-  人际与态度: 
-能力与喜好:
-  擅长技能: 
-  喜欢: 
-  讨厌: `;
+export const DEFAULT_USER_YAML_TEMPLATE = `char_name:
+  Chinese name: 
+  Nickname: 
+  age: 
+  gender: 
+  height: 
+  identity:
+    - 
+  background_story:
+    童年(0-12岁):
+    少年(13-18岁):
+    青年(19-35岁):
+    中年(35-至今):
+    现状:
+  
+  social_status: 
+    - 
+
+  appearance:
+    hair: 
+    eyes: 
+    skin:
+    face_style: 
+    build: 
+      - 
+  attire:
+    business_formal:
+    business_casual:
+    casual_wear:
+    home_wear:
+
+  personality:
+    core_traits: 
+      - : ""
+    romantic_traits: 
+      - : ""
+       
+
+  lifestyle_behaviors:
+    - 
+    - 
+  
+  work_behaviors:
+    - 
+  
+  emotional_behaviors:
+    angry:
+    happy: 
+
+  goals:
+    - 
+  
+  weakness:
+    - 
+
+  likes:
+    - 
+
+  dislikes:
+    - 
+  
+  skills:
+    - 工作: ["",""]
+    - 生活: ["",""]
+    - 爱好: ["",""]
+
+  NSFW_information:
+    Sex_related traits:
+      experiences: 
+      sexual_orientation: 
+      sexual_role: 
+      sexual_habits: 
+        - 
+    Kinks: 
+    Limits:`;
 
 export const DEFAULT_GENERATION_SYSTEM_PROMPT = `你是一位资深的角色扮演设定设计师。请根据用户提供的灵感描述、参考模板及可选的世界观上下文，生成结构清晰、细节生动且便于大模型理解的 User Persona（玩家角色人设）。
 要求：
-1. 直接输出最终的人设正文（优先遵循用户给定的 YAML 或结构化模板格式），不要输出任何开场白、解释或代码块围栏（不要包裹 \`\`\`yaml）。
+1. 严格遵循用户给定的 YAML 模板层级、缩进与键名结构（可将顶层 char_name 替换为对应角色名或保留并填写内部字段），直接输出最终 YAML 正文，不要输出任何开场白、解释或代码块围栏（不要包裹 \`\`\`yaml）。
 2. 保持设定自洽、有画面感，避免空洞套话，为后续互动留出自然的戏剧张力。`;
 
 export const DEFAULT_REFINE_SYSTEM_PROMPT = `你是一位精准的人设润色编辑。请基于【原始人设】和用户的【修改要求】对人设进行局部或整体润色。

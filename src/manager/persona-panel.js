@@ -1,8 +1,8 @@
 /**
  * 原生 User Persona 面板 UI 增强与快捷入口挂载
- * 1. 在原生 #user_avatar_block 上方注入轻量搜索、标签筛选、紧凑/卡片视图切换与工作台入口栏
- * 2. 在聊天输入框左侧扩展魔棒菜单 (#extensionsMenu) 注入「User人设管家」快捷入口
- * 3. 在扩展设置面板 (#extensions_settings) 注入插件控制卡片
+ * 1. 在「用户设定描述」标题文字正前方注入「人设润色」一键直达按钮
+ * 2. 在原生 #user_avatar_block 上方注入轻量搜索、标签筛选、紧凑/卡片视图切换与工作台入口栏
+ * 3. 在聊天输入框左侧扩展魔棒菜单 (#extensionsMenu) 与扩展设置面板 (#extensions_settings) 注入快捷入口
  */
 
 import {
@@ -21,6 +21,8 @@ import { mountNativeInlineTweakerDrawer, escapeHtml } from '../tweaker/tweaker-u
 let nativeFilterTag = 'all';
 let nativeSearchText = '';
 let nativeCompactMode = false;
+let panelObserverBound = false;
+let remountTimer = null;
 
 function applyNativeAvatarFilter() {
   if (typeof document === 'undefined') return;
@@ -36,7 +38,6 @@ function applyNativeAvatarFilter() {
     const meta = getPersonaMeta(avatarId);
     const textContent = (card.textContent || '').toLowerCase();
 
-    // 同步注入标签角标显示在原生卡片上
     let tagHolder = card.querySelector('.phub-native-card-tags');
     if (meta.tags.length > 0 || meta.pinned) {
       if (!tagHolder) {
@@ -62,6 +63,77 @@ function applyNativeAvatarFilter() {
 
     card.style.display = tagMatch && searchMatch ? '' : 'none';
   });
+}
+
+/**
+ * 在原生「用户设定描述 / Persona Description」文字正前方插入「人设润色」快捷入口
+ */
+export function mountPersonaDescriptionRefineShortcut() {
+  if (typeof document === 'undefined') return;
+  if (document.getElementById('phub-quick-refine-entry')) return;
+
+  const descTextarea = document.getElementById('persona_description');
+  const hostRoot =
+    document.getElementById('PersonaManagement') ||
+    document.getElementById('user_settings_block') ||
+    descTextarea?.parentElement;
+  if (!hostRoot && !descTextarea) return;
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'phub-quick-refine-entry';
+  btn.className = 'menu_button phub-quick-refine-btn';
+  btn.title = '一键打开 AI 人设深度润色与对比';
+  btn.innerHTML = `<span class="fa-solid fa-wand-magic-sparkles"></span><span>人设润色</span>`;
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openPersonaHubModal('weaver', 'refine');
+  });
+
+  // 1. 优先在 #persona_description 附近精确查找包含「用户设定描述」或「Persona Description」的文本节点
+  const searchScope = descTextarea?.parentElement || hostRoot;
+  if (searchScope) {
+    const walker = document.createTreeWalker(searchScope, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const val = (node.nodeValue || '').trim();
+      if (val.includes('用户设定描述') || val === 'Persona Description') {
+        const parentEl = node.parentElement;
+        if (parentEl && (parentEl.tagName === 'SPAN' || parentEl.tagName === 'LABEL' || parentEl.tagName === 'B' || parentEl.tagName === 'STRONG')) {
+          parentEl.insertAdjacentElement('beforebegin', btn);
+        } else if (node.parentNode) {
+          node.parentNode.insertBefore(btn, node);
+        }
+        return;
+      }
+    }
+  }
+
+  // 2. 查找标准 data-i18n 或 label[for="persona_description"]
+  const i18nEl =
+    hostRoot?.querySelector('[data-i18n="Persona Description"], label[for="persona_description"]') ||
+    null;
+  if (i18nEl) {
+    if (i18nEl.tagName === 'SPAN') {
+      i18nEl.insertAdjacentElement('beforebegin', btn);
+    } else {
+      i18nEl.insertBefore(btn, i18nEl.firstChild);
+    }
+    return;
+  }
+
+  // 3. 向上检查 #persona_description 的前一个标题行兄弟元素
+  if (descTextarea?.previousElementSibling) {
+    const prev = descTextarea.previousElementSibling;
+    prev.insertBefore(btn, prev.firstChild);
+    return;
+  }
+
+  // 4. 兜底插在 #persona_description 上方
+  if (descTextarea) {
+    descTextarea.insertAdjacentElement('beforebegin', btn);
+  }
 }
 
 export function mountNativePersonaPanelEnhancer() {
@@ -118,7 +190,7 @@ export function mountNativePersonaPanelEnhancer() {
     });
 
     bar.querySelector('[data-act="open-weaver"]')?.addEventListener('click', () => {
-      openPersonaHubModal('weaver');
+      openPersonaHubModal('weaver', 'generate');
     });
 
     bar.querySelector('[data-act="open-hub"]')?.addEventListener('click', () => {
@@ -194,8 +266,32 @@ export function mountExtensionsMenuTrigger() {
   }
 }
 
+function bindPersonaPanelObserver() {
+  if (panelObserverBound || typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
+    return;
+  }
+  const target =
+    document.getElementById('PersonaManagement') ||
+    document.getElementById('user_settings_block');
+  if (!target) return;
+
+  panelObserverBound = true;
+  const observer = new MutationObserver(() => {
+    if (document.getElementById('phub-quick-refine-entry')) return;
+    clearTimeout(remountTimer);
+    remountTimer = setTimeout(() => {
+      mountPersonaDescriptionRefineShortcut();
+      mountNativePersonaPanelEnhancer();
+      mountNativeInlineTweakerDrawer((tab, subTab) => openPersonaHubModal(tab, subTab));
+    }, 120);
+  });
+  observer.observe(target, { childList: true, subtree: true });
+}
+
 export function mountAllUiAnchors() {
   mountExtensionsMenuTrigger();
+  mountPersonaDescriptionRefineShortcut();
   mountNativePersonaPanelEnhancer();
   mountNativeInlineTweakerDrawer((tab, subTab) => openPersonaHubModal(tab, subTab));
+  bindPersonaPanelObserver();
 }
