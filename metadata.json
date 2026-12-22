@@ -1,0 +1,6 @@
+{
+  "name": "Persona Hub (User人设管家)",
+  "description": "适用于 TauriTavern / SillyTavern 的原生第三方 User 人设综合管理扩展插件：整合 User 界面增强、AI 人设生成润色（支持复用柏宝箱/柏宝书共享渠道）与角色/聊天级无损设定微调。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

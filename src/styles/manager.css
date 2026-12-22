@@ -1,0 +1,242 @@
+/* User 面板增强栏、人设库卡片/紧凑视图与渠道选择卡片样式 */
+
+.phub-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 210px;
+  display: flex;
+  align-items: center;
+}
+
+.phub-search-wrap .fa-magnifying-glass {
+  position: absolute;
+  left: 10px;
+  font-size: 0.82rem;
+  color: var(--phub-muted);
+  pointer-events: none;
+}
+
+.phub-search-input {
+  padding-left: 30px;
+}
+
+.phub-filter-tags,
+.phub-native-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.phub-filter-chip {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--phub-border, var(--SmartThemeBorderColor));
+  background: transparent;
+  color: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.phub-filter-chip.active {
+  opacity: 1;
+  border-color: var(--phub-accent, #7aa2f7);
+  background: var(--phub-accent-bg, rgba(122, 162, 247, 0.16));
+  font-weight: 600;
+}
+
+.phub-persona-grid.is-card {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.phub-persona-grid.is-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.phub-persona-item {
+  border: 1px solid var(--phub-border);
+  background: var(--phub-surface);
+  border-radius: 8px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phub-persona-item.is-active {
+  border-color: var(--phub-accent);
+  box-shadow: inset 0 0 0 1px var(--phub-accent);
+}
+
+.phub-persona-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.phub-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.phub-persona-grid.is-compact .phub-avatar {
+  width: 32px;
+  height: 32px;
+}
+
+.phub-persona-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.phub-persona-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.phub-persona-name {
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
+.phub-persona-sub {
+  font-size: 0.78rem;
+  color: var(--phub-muted);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phub-persona-excerpt {
+  font-size: 0.82rem;
+  color: var(--phub-muted);
+  line-height: 1.45;
+  border-top: 1px solid var(--phub-border);
+  padding-top: 7px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.phub-persona-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.phub-mini-badge {
+  font-size: 0.72rem;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--phub-border);
+  white-space: nowrap;
+}
+
+.phub-badge-active {
+  background: rgba(76, 175, 80, 0.18);
+  border-color: rgba(76, 175, 80, 0.5);
+  color: #9be79e;
+}
+
+.phub-badge-lock {
+  background: rgba(255, 183, 77, 0.18);
+  border-color: rgba(255, 183, 77, 0.45);
+  color: #ffd591;
+}
+
+.phub-badge-char {
+  background: var(--phub-accent-bg);
+  border-color: var(--phub-accent);
+}
+
+.phub-badge-pin {
+  background: rgba(224, 159, 103, 0.2);
+  border-color: rgba(224, 159, 103, 0.5);
+}
+
+.phub-tag-row,
+.phub-native-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.phub-tag-chip {
+  font-size: 0.72rem;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* 渠道模式单选卡片 */
+.phub-radio-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.phub-radio-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 12px;
+  border: 1px solid var(--phub-border);
+  border-radius: 8px;
+  cursor: pointer;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.phub-radio-card.active {
+  border-color: var(--phub-accent);
+  background: var(--phub-accent-bg);
+}
+
+/* 原生面板嵌入工具条 */
+.phub-native-bar {
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.15));
+  border-radius: 8px;
+  background: var(--SmartThemeBlurTintColor, rgba(0, 0, 0, 0.15));
+}
+
+.phub-native-bar-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.phub-native-search {
+  flex: 1;
+  min-width: 150px;
+  margin: 0 !important;
+}
+
+.phub-native-btn {
+  width: auto !important;
+  padding: 5px 10px !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.phub-native-compact .avatar-container {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}

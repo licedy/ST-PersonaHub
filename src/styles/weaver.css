@@ -1,0 +1,75 @@
+/* AI 生成、深度润色、分块 Diff 对比合并、草稿箱与世界书同步栏样式 */
+
+.phub-output-area {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "PingFang SC", monospace;
+  font-size: 0.86rem;
+}
+
+.phub-wi-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.phub-diff-blocks {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--phub-border);
+  border-radius: 6px;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.phub-dblock-same {
+  white-space: pre-wrap;
+  word-break: break-word;
+  opacity: 0.72;
+  padding: 4px 6px;
+}
+
+.phub-dblock-change {
+  margin: 6px 0;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid var(--phub-border);
+  cursor: pointer;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.phub-dblock-change.is-accepted {
+  border-color: rgba(76, 175, 80, 0.55);
+  background: rgba(76, 175, 80, 0.08);
+}
+
+.phub-dblock-change.is-rejected {
+  border-color: rgba(255, 183, 77, 0.5);
+  background: rgba(255, 183, 77, 0.07);
+}
+
+.phub-dblock-bar {
+  font-size: 0.78rem;
+  color: var(--phub-muted);
+  margin-bottom: 4px;
+}
+
+.phub-draft-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.phub-draft-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--phub-border);
+}

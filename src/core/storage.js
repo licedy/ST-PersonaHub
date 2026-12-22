@@ -1,0 +1,369 @@
+import {
+  PLUGIN_ID,
+  PHUB_STATE_CHANGED_EVENT,
+  DEFAULT_USER_YAML_TEMPLATE,
+} from '../constants.js';
+import { getSTContext } from './tavern-adapter.js';
+
+export function generateUuid() {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+export function deepClone(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+const VALID_PATCH_TYPES = new Set(['append', 'prepend', 'delete', 'replace']);
+
+export function normalizePatchOperation(raw) {
+  const p = raw && typeof raw === 'object' ? raw : {};
+  const type = VALID_PATCH_TYPES.has(p.type) ? p.type : 'append';
+  return {
+    id: typeof p.id === 'string' && p.id ? p.id : generateUuid(),
+    type,
+    enabled: p.enabled !== false,
+    value: typeof p.value === 'string' ? p.value : '',
+    replacement: typeof p.replacement === 'string' ? p.replacement : '',
+    use_regex: (type === 'delete' || type === 'replace') && p.use_regex === true,
+    label: typeof p.label === 'string' ? p.label : '',
+  };
+}
+
+export function normalizeLibraryEntry(raw) {
+  const e = raw && typeof raw === 'object' ? raw : {};
+  return {
+    id: typeof e.id === 'string' && e.id ? e.id : generateUuid(),
+    name: typeof e.name === 'string' ? e.name : '',
+    description: typeof e.description === 'string' ? e.description : '',
+    patch: normalizePatchOperation(e.patch),
+  };
+}
+
+export function normalizeBoundPatch(raw) {
+  const b = raw && typeof raw === 'object' ? raw : {};
+  if (b.source === 'library' && typeof b.entry_id === 'string' && b.entry_id) {
+    return {
+      source: 'library',
+      entry_id: b.entry_id,
+      enabled: b.enabled !== false,
+    };
+  }
+  return {
+    source: 'inline',
+    patch: normalizePatchOperation(b.patch || b),
+  };
+}
+
+function normalizeBindingRecord(rawRecord) {
+  const out = {};
+  if (!rawRecord || typeof rawRecord !== 'object') return out;
+  for (const [key, val] of Object.entries(rawRecord)) {
+    if (!key || !val || typeof val !== 'object') continue;
+    const patches = Array.isArray(val.patches) ? val.patches.map(normalizeBoundPatch) : [];
+    if (patches.length > 0) {
+      out[key] = { patches };
+    }
+  }
+  return out;
+}
+
+export function createDefaultSettings() {
+  return {
+    schemaVersion: 1,
+    api: {
+      // 'main': 跟随酒馆主 API | 'shared': 柏宝箱/柏宝书共享渠道 | 'builtin': 插件内置副 API
+      mode: 'main',
+      sharedChannelId: '',
+      builtinChannel: {
+        id: 'phub_builtin_default',
+        name: '内置独立副 API',
+        url: '',
+        key: '',
+        model: '',
+        temperature: 0.8,
+        maxTokens: 8192,
+        timeoutSec: 180,
+        stream: true,
+        prefill: true,
+        excludeParams: [],
+        reasoningEffort: '',
+      },
+    },
+    ui: {
+      viewMode: 'card', // 'card' | 'compact'
+      activeTag: 'all',
+      theme: 'st', // 'st' | 'cozy' | 'night'
+      enhanceNativePanel: true,
+      showTweakerDrawer: true,
+    },
+    personaMeta: {},
+    weaver: {
+      template: DEFAULT_USER_YAML_TEMPLATE,
+      lastPrompt: '',
+      includeCharContext: true,
+      drafts: [],
+    },
+    tweaker: {
+      enabled: true,
+      library: [],
+      characters: {},
+      chats: {},
+    },
+  };
+}
+
+export function normalizeSettings(raw) {
+  const def = createDefaultSettings();
+  const s = raw && typeof raw === 'object' ? raw : {};
+
+  const apiRaw = s.api && typeof s.api === 'object' ? s.api : {};
+  const builtinRaw =
+    apiRaw.builtinChannel && typeof apiRaw.builtinChannel === 'object'
+      ? apiRaw.builtinChannel
+      : {};
+
+  const uiRaw = s.ui && typeof s.ui === 'object' ? s.ui : {};
+  const weaverRaw = s.weaver && typeof s.weaver === 'object' ? s.weaver : {};
+  const tweakerRaw = s.tweaker && typeof s.tweaker === 'object' ? s.tweaker : {};
+
+  const personaMeta = {};
+  if (s.personaMeta && typeof s.personaMeta === 'object') {
+    for (const [avatarId, meta] of Object.entries(s.personaMeta)) {
+      if (!meta || typeof meta !== 'object') continue;
+      personaMeta[avatarId] = {
+        tags: Array.isArray(meta.tags)
+          ? meta.tags.map((t) => String(t).trim()).filter(Boolean)
+          : [],
+        note: typeof meta.note === 'string' ? meta.note : '',
+        pinned: meta.pinned === true,
+      };
+    }
+  }
+
+  const drafts = Array.isArray(weaverRaw.drafts)
+    ? weaverRaw.drafts
+        .filter((d) => d && typeof d === 'object' && typeof d.content === 'string')
+        .slice(0, 50)
+        .map((d) => ({
+          id: typeof d.id === 'string' && d.id ? d.id : generateUuid(),
+          title: typeof d.title === 'string' && d.title ? d.title : '未命名草稿',
+          content: d.content,
+          createdAt: typeof d.createdAt === 'number' ? d.createdAt : Date.now(),
+          charName: typeof d.charName === 'string' ? d.charName : '',
+        }))
+    : [];
+
+  return {
+    schemaVersion: 1,
+    api: {
+      mode:
+        apiRaw.mode === 'shared' || apiRaw.mode === 'builtin' || apiRaw.mode === 'main'
+          ? apiRaw.mode
+          : def.api.mode,
+      sharedChannelId: typeof apiRaw.sharedChannelId === 'string' ? apiRaw.sharedChannelId : '',
+      builtinChannel: {
+        ...def.api.builtinChannel,
+        url: typeof builtinRaw.url === 'string' ? builtinRaw.url : '',
+        key: typeof builtinRaw.key === 'string' ? builtinRaw.key : '',
+        model: typeof builtinRaw.model === 'string' ? builtinRaw.model : '',
+        temperature:
+          typeof builtinRaw.temperature === 'number' && Number.isFinite(builtinRaw.temperature)
+            ? builtinRaw.temperature
+            : 0.8,
+        maxTokens:
+          typeof builtinRaw.maxTokens === 'number' && Number.isFinite(builtinRaw.maxTokens)
+            ? Math.max(256, Math.floor(builtinRaw.maxTokens))
+            : 8192,
+        timeoutSec:
+          typeof builtinRaw.timeoutSec === 'number' && builtinRaw.timeoutSec > 0
+            ? Math.floor(builtinRaw.timeoutSec)
+            : 180,
+        stream: builtinRaw.stream !== false,
+        prefill: builtinRaw.prefill !== false,
+        excludeParams: Array.isArray(builtinRaw.excludeParams) ? builtinRaw.excludeParams : [],
+        reasoningEffort:
+          typeof builtinRaw.reasoningEffort === 'string' ? builtinRaw.reasoningEffort.trim() : '',
+      },
+    },
+    ui: {
+      viewMode: uiRaw.viewMode === 'compact' ? 'compact' : 'card',
+      activeTag: typeof uiRaw.activeTag === 'string' && uiRaw.activeTag ? uiRaw.activeTag : 'all',
+      theme:
+        uiRaw.theme === 'cozy' || uiRaw.theme === 'night' || uiRaw.theme === 'st'
+          ? uiRaw.theme
+          : 'st',
+      enhanceNativePanel: uiRaw.enhanceNativePanel !== false,
+      showTweakerDrawer: uiRaw.showTweakerDrawer !== false,
+    },
+    personaMeta,
+    weaver: {
+      template:
+        typeof weaverRaw.template === 'string' && weaverRaw.template.trim()
+          ? weaverRaw.template
+          : DEFAULT_USER_YAML_TEMPLATE,
+      lastPrompt: typeof weaverRaw.lastPrompt === 'string' ? weaverRaw.lastPrompt : '',
+      includeCharContext: weaverRaw.includeCharContext !== false,
+      drafts,
+    },
+    tweaker: {
+      enabled: tweakerRaw.enabled !== false,
+      library: Array.isArray(tweakerRaw.library)
+        ? tweakerRaw.library.map(normalizeLibraryEntry)
+        : [],
+      characters: normalizeBindingRecord(tweakerRaw.characters),
+      chats: normalizeBindingRecord(tweakerRaw.chats),
+    },
+  };
+}
+
+let cachedSettings = createDefaultSettings();
+
+export function initStorage() {
+  const ctx = getSTContext();
+  if (ctx?.extensionSettings) {
+    cachedSettings = normalizeSettings(ctx.extensionSettings[PLUGIN_ID]);
+    ctx.extensionSettings[PLUGIN_ID] = deepClone(cachedSettings);
+    ctx.saveSettingsDebounced?.();
+  }
+  return cachedSettings;
+}
+
+export function getSettings() {
+  return cachedSettings;
+}
+
+export function saveSettings(reason = 'update') {
+  const ctx = getSTContext();
+  if (ctx?.extensionSettings) {
+    ctx.extensionSettings[PLUGIN_ID] = deepClone(cachedSettings);
+    ctx.saveSettingsDebounced?.();
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason } })
+    );
+  }
+}
+
+export function getPersonaMeta(avatarId) {
+  if (!avatarId) return { tags: [], note: '', pinned: false };
+  if (!cachedSettings.personaMeta[avatarId]) {
+    cachedSettings.personaMeta[avatarId] = { tags: [], note: '', pinned: false };
+  }
+  return cachedSettings.personaMeta[avatarId];
+}
+
+export function setPersonaMeta(avatarId, partial) {
+  if (!avatarId) return;
+  const meta = getPersonaMeta(avatarId);
+  if (Array.isArray(partial.tags)) {
+    meta.tags = [...new Set(partial.tags.map((t) => String(t).trim()).filter(Boolean))];
+  }
+  if (typeof partial.note === 'string') {
+    meta.note = partial.note;
+  }
+  if (typeof partial.pinned === 'boolean') {
+    meta.pinned = partial.pinned;
+  }
+  saveSettings('persona-meta');
+}
+
+export function getAllPersonaTags() {
+  const tagSet = new Set();
+  for (const meta of Object.values(cachedSettings.personaMeta)) {
+    for (const tag of meta.tags || []) {
+      if (tag) tagSet.add(tag);
+    }
+  }
+  return [...tagSet].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+}
+
+export function addWeaverDraft(title, content, charName = '') {
+  if (!content || !content.trim()) return null;
+  const draft = {
+    id: generateUuid(),
+    title: title || `草稿 ${new Date().toLocaleTimeString()}`,
+    content: content.trim(),
+    createdAt: Date.now(),
+    charName,
+  };
+  cachedSettings.weaver.drafts.unshift(draft);
+  if (cachedSettings.weaver.drafts.length > 50) {
+    cachedSettings.weaver.drafts.length = 50;
+  }
+  saveSettings('weaver-draft');
+  return draft;
+}
+
+export function removeWeaverDraft(draftId) {
+  cachedSettings.weaver.drafts = cachedSettings.weaver.drafts.filter((d) => d.id !== draftId);
+  saveSettings('weaver-draft');
+}
+
+/**
+ * 迁移/合并旧版《User人设微调》数据结构（支持传入 persona_tweaker 对象或包含 data.persona_tweaker 的导出 JSON）
+ */
+export function importTweakerData(rawInput) {
+  let payload = rawInput;
+  if (payload?.tweaker && typeof payload.tweaker === 'object') {
+    payload = payload.tweaker;
+  } else if (payload?.data?.persona_tweaker) {
+    payload = payload.data.persona_tweaker;
+  } else if (payload?.persona_tweaker) {
+    payload = payload.persona_tweaker;
+  }
+
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('未识别到有效的微调补丁数据结构');
+  }
+
+  let importedLibCount = 0;
+  let importedCharCount = 0;
+  let importedChatCount = 0;
+
+  const existingLibIds = new Set(cachedSettings.tweaker.library.map((e) => e.id));
+  if (Array.isArray(payload.library)) {
+    for (const rawEntry of payload.library) {
+      const entry = normalizeLibraryEntry(rawEntry);
+      if (!existingLibIds.has(entry.id)) {
+        cachedSettings.tweaker.library.push(entry);
+        existingLibIds.add(entry.id);
+        importedLibCount += 1;
+      }
+    }
+  }
+
+  if (payload.characters && typeof payload.characters === 'object') {
+    for (const [charKey, binding] of Object.entries(payload.characters)) {
+      if (!Array.isArray(binding?.patches) || binding.patches.length === 0) continue;
+      const normalized = binding.patches.map(normalizeBoundPatch);
+      if (!cachedSettings.tweaker.characters[charKey]) {
+        cachedSettings.tweaker.characters[charKey] = { patches: [] };
+      }
+      cachedSettings.tweaker.characters[charKey].patches.push(...normalized);
+      importedCharCount += normalized.length;
+    }
+  }
+
+  if (payload.chats && typeof payload.chats === 'object') {
+    for (const [chatKey, binding] of Object.entries(payload.chats)) {
+      if (!Array.isArray(binding?.patches) || binding.patches.length === 0) continue;
+      const normalized = binding.patches.map(normalizeBoundPatch);
+      if (!cachedSettings.tweaker.chats[chatKey]) {
+        cachedSettings.tweaker.chats[chatKey] = { patches: [] };
+      }
+      cachedSettings.tweaker.chats[chatKey].patches.push(...normalized);
+      importedChatCount += normalized.length;
+    }
+  }
+
+  saveSettings('tweaker-import');
+  return { importedLibCount, importedCharCount, importedChatCount };
+}

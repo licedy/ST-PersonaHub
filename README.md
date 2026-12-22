@@ -1,11 +1,38 @@
-<div align="center">
+# Persona Hub (User人设管家)
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+> 声明：本项目基于 Persona Weaver（https://github.com/sisisisilviaxie-star/st-persona-weaver）及社区「User人设微调」脚本进行二次修改、整合与适配，并兼容复用 ST-BaiBai-Tools（https://github.com/licedy/ST-BaiBai-Tools）的共享副 API 渠道协议，仅限个人自用，原项目版权归各自原作者所有。
 
-  <h1>Built with AI Studio</h2>
+适用于 **TauriTavern / SillyTavern** 的纯原生第三方 User 人设综合管理扩展插件。采用原生 ES Module 模块化构建，零外网 CDN 依赖、零脚本容器强依赖，全面兼容桌面端与移动端 WebView 环境。
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## 核心功能
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+1. **User 面板 UI 增强与人设库管理**
+   * 为原生 User Persona 面板注入快捷增强栏，并提供一站式「User人设管家」工作台。
+   * 支持人设**分组标签**、**关键词搜索**、**大卡片 / 紧凑视图切换**以及**角色/聊天绑定状态角标**展示。
+2. **多通道副 API 与柏宝箱 / 柏宝书共享渠道支持**
+   * 支持三种生成通道无缝切换：**跟随酒馆主 API**、**直接复用柏宝箱 / 柏宝书共享渠道（`baibai_api_channels` 实时同步）**、**插件内置独立副 API**。
+   * 支持流式输出（SSE）、模型列表拉取、连通性测试及推理模型思考强度（`reasoningEffort`）透传。
+3. **AI 人设生成、深度润色与世界书同步**
+   * 支持通过自然语言灵感与结构化 YAML / 自定义模板一键生成高质量 User 设定。
+   * 支持修改意见润色与 **Diff 分块对比合并视图**，自带草稿箱记录，并支持一键同步写入当前绑定的世界书（World Info）条目。
+4. **0 刷新角色级 / 聊天级无损微调与 AI 补丁联动**
+   * 支持按「当前角色」与「当前聊天」挂载 Persona 补丁（追加、前置、删除、替换，支持正则表达式与酒馆宏）、跨角色常用**条目库**与 **LCS 行级差异高亮预览**。
+   * **0 刷新无感切换**：基于酒馆原生事件响应式绑定，切换角色或聊天时毫秒级更新补丁状态，彻底告别整页重载；生成时动态替换发往模型的 Persona 文本，不污染主设底稿。
+   * **AI 一键生成角色专属微调补丁**：读取当前主设与当前角色卡世界观背景，由 AI 自动生成适配该角色的服饰、身份或设定微调补丁，勾选即可挂载。
+   * 支持一键导入旧版《User人设微调》历史数据与 JSON 备份导入导出。
 
-</div>
+## TauriTavern / SillyTavern 安装与使用说明
+
+### 安装方法
+1. 打开 TauriTavern 或 SillyTavern 顶部栏的 **扩展（Extensions）** 页面。
+2. 点击 **安装扩展（Install Extension）**。
+3. 粘贴本仓库的 GitHub URL 并确认保存。
+4. 刷新客户端界面即可加载生效（纯原生免编译插件，无需任何构建步骤）。
+
+### 使用入口
+* **原生 User 面板**：打开酒馆顶部「用户设置 / Persona Management」，即可使用顶部搜索/标签增强栏，或在人设描述框下方展开「设定微调」快捷面板。
+* **快捷菜单入口**：点击聊天输入框左侧扩展菜单（魔棒菜单）中的 **「User人设管家」**，即可随时呼出完整四合一工作台。
+
+## 开源协议
+
+MIT License

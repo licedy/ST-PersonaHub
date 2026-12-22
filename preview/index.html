@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Persona Hub (User人设管家)</title>
+    <meta
+      name="description"
+      content="适用于 TauriTavern / SillyTavern 的原生第三方 User 人设综合管理扩展插件：整合 User 界面增强、AI 人设生成润色（支持复用柏宝箱/柏宝书共享渠道）与角色/聊天级无损设定微调。"
+    />
+    <meta property="og:title" content="Persona Hub (User人设管家)" />
+    <meta
+      property="og:description"
+      content="适用于 TauriTavern / SillyTavern 的原生第三方 User 人设综合管理扩展插件：整合 User 界面增强、AI 人设生成润色（支持复用柏宝箱/柏宝书共享渠道）与角色/聊天级无损设定微调。"
+    />
+    <meta property="og:type" content="website" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #121318;
+        --panel: #1b1d24;
+        --border: #2c303d;
+        --text: #e7eaf2;
+        --muted: #9aa1b3;
+        --accent: #7aa2f7;
+        --tag-bg: rgba(122, 162, 247, 0.14);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 32px 18px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.65;
+      }
+      .wrap {
+        max-width: 760px;
+        margin: 0 auto;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 24px;
+        margin-bottom: 18px;
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+      h1 {
+        font-size: 1.4rem;
+        margin: 0;
+      }
+      h2 {
+        font-size: 1.05rem;
+        margin: 0 0 12px;
+        color: var(--accent);
+      }
+      .ver {
+        display: inline-block;
+        padding: 3px 10px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--accent);
+        background: var(--tag-bg);
+        border: 1px solid rgba(122, 162, 247, 0.32);
+        border-radius: 6px;
+      }
+      p {
+        margin: 8px 0;
+        color: var(--muted);
+        font-size: 0.94rem;
+      }
+      ul {
+        margin: 8px 0 0;
+        padding-left: 20px;
+      }
+      li {
+        margin-bottom: 6px;
+        font-size: 0.93rem;
+      }
+      code {
+        background: rgba(255, 255, 255, 0.07);
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 0.88em;
+      }
+      .note {
+        font-size: 0.84rem;
+        color: var(--muted);
+        border-top: 1px solid var(--border);
+        padding-top: 12px;
+        margin-top: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="card">
+        <div class="header">
+          <h1>Persona Hub (User人设管家)</h1>
+          <span class="ver" id="plugin-version">v0.1.0</span>
+        </div>
+        <p>
+          SillyTavern / TauriTavern 纯原生 ES Module 第三方扩展插件（免编译直出，零外网 CDN 依赖）。
+        </p>
+        <div class="note">
+          本页面仅为 AI Studio Build 独立静态发布说明页（<code>/preview/index.html</code>）。实际使用时请将本仓库推送至 GitHub，并在 TauriTavern / SillyTavern「扩展 → 安装扩展」中填入仓库 URL 安装。
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>核心模块概览</h2>
+        <ul>
+          <li><strong>User 界面增强与人设管理</strong>：支持分组标签、关键词搜索、大卡片/紧凑视图与角色/聊天绑定状态角标。</li>
+          <li><strong>共享渠道与多通道副 API</strong>：支持跟随主 API、直接复用柏宝箱 / 柏宝书共享渠道（<code>baibai_api_channels</code>）及插件内置独立副 API。</li>
+          <li><strong>AI 生成、润色与世界书同步</strong>：结构化 YAML 模板生成、指令润色、Diff 分块对比采纳、草稿箱历史与世界书一键同步。</li>
+          <li><strong>0 刷新无损微调与 AI 补丁联动</strong>：角色级/聊天级补丁无感切换（告别整页刷新）、条目库、LCS 差异预览、根据角色世界观 AI 一键生成专属微调补丁、旧微调数据一键导入。</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>最近更新记录</h2>
+        <ul>
+          <li><strong>v0.1.0 (2026-12-21)</strong>：完成仓库规则初始化、纯原生 ES Module 四大核心模块（人设库增强 / AI 生成润色 / 0 刷新无损微调与 AI 补丁生成 / 柏宝箱共享渠道兼容）基线构建。</li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>
