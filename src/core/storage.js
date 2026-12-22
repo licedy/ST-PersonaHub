@@ -88,8 +88,8 @@ export function createDefaultSettings() {
         key: '',
         model: '',
         temperature: 0.8,
-        maxTokens: 8192,
-        timeoutSec: 180,
+        maxTokens: 65535,
+        timeoutSec: 300,
         stream: true,
         prefill: true,
         excludeParams: [],
@@ -101,14 +101,27 @@ export function createDefaultSettings() {
       activeTag: 'all',
       theme: 'st', // 'st' | 'cozy' | 'night'
       modalOpacity: 96, // 80 - 100 (%) 不透明度兜底，防止透明美化看不清字
+      lastTab: 'personas',
       enhanceNativePanel: true,
       showTweakerDrawer: true,
     },
     personaMeta: {},
     weaver: {
       template: DEFAULT_USER_YAML_TEMPLATE,
+      lastMode: 'generate',
       lastPrompt: '',
+      lastFollowUpPrompt: '',
+      lastBase: '',
+      lastOutput: '',
       includeCharContext: true,
+      useWorldInfo: true,
+      useGreeting: true,
+      selectedGreetingIdx: -1,
+      useChatHistory: false,
+      chatHistoryLimit: 15,
+      alignSchemaInRefine: true,
+      wiSelectedUids: {},
+      extraWorldBooks: [],
       drafts: [],
     },
     tweaker: {
@@ -198,12 +211,14 @@ export function normalizeSettings(raw) {
             : 0.8,
         maxTokens:
           typeof builtinRaw.maxTokens === 'number' && Number.isFinite(builtinRaw.maxTokens)
-            ? Math.max(256, Math.floor(builtinRaw.maxTokens))
-            : 8192,
+            ? builtinRaw.maxTokens === 8192
+              ? 65535
+              : Math.max(1024, Math.floor(builtinRaw.maxTokens))
+            : 65535,
         timeoutSec:
           typeof builtinRaw.timeoutSec === 'number' && builtinRaw.timeoutSec > 0
-            ? Math.floor(builtinRaw.timeoutSec)
-            : 180,
+            ? Math.max(180, Math.floor(builtinRaw.timeoutSec))
+            : 300,
         stream: builtinRaw.stream !== false,
         prefill: builtinRaw.prefill !== false,
         excludeParams: Array.isArray(builtinRaw.excludeParams) ? builtinRaw.excludeParams : [],
@@ -219,14 +234,46 @@ export function normalizeSettings(raw) {
           ? uiRaw.theme
           : 'st',
       modalOpacity,
+      lastTab:
+        uiRaw.lastTab === 'weaver' ||
+        uiRaw.lastTab === 'tweaker' ||
+        uiRaw.lastTab === 'settings' ||
+        uiRaw.lastTab === 'personas'
+          ? uiRaw.lastTab
+          : 'personas',
       enhanceNativePanel: uiRaw.enhanceNativePanel !== false,
       showTweakerDrawer: uiRaw.showTweakerDrawer !== false,
     },
     personaMeta,
     weaver: {
       template: resolvedTemplate,
+      lastMode: weaverRaw.lastMode === 'refine' ? 'refine' : 'generate',
       lastPrompt: typeof weaverRaw.lastPrompt === 'string' ? weaverRaw.lastPrompt : '',
+      lastFollowUpPrompt:
+        typeof weaverRaw.lastFollowUpPrompt === 'string' ? weaverRaw.lastFollowUpPrompt : '',
+      lastBase: typeof weaverRaw.lastBase === 'string' ? weaverRaw.lastBase : '',
+      lastOutput: typeof weaverRaw.lastOutput === 'string' ? weaverRaw.lastOutput : '',
       includeCharContext: weaverRaw.includeCharContext !== false,
+      useWorldInfo: weaverRaw.useWorldInfo !== false,
+      useGreeting: weaverRaw.useGreeting !== false,
+      selectedGreetingIdx:
+        typeof weaverRaw.selectedGreetingIdx === 'number' &&
+        Number.isFinite(weaverRaw.selectedGreetingIdx)
+          ? Math.floor(weaverRaw.selectedGreetingIdx)
+          : -1,
+      useChatHistory: weaverRaw.useChatHistory === true,
+      chatHistoryLimit:
+        typeof weaverRaw.chatHistoryLimit === 'number' && weaverRaw.chatHistoryLimit > 0
+          ? Math.min(100, Math.floor(weaverRaw.chatHistoryLimit))
+          : 15,
+      alignSchemaInRefine: weaverRaw.alignSchemaInRefine !== false,
+      wiSelectedUids:
+        weaverRaw.wiSelectedUids && typeof weaverRaw.wiSelectedUids === 'object'
+          ? weaverRaw.wiSelectedUids
+          : {},
+      extraWorldBooks: Array.isArray(weaverRaw.extraWorldBooks)
+        ? weaverRaw.extraWorldBooks.filter((b) => typeof b === 'string' && b.trim())
+        : [],
       drafts,
     },
     tweaker: {

@@ -130,13 +130,13 @@ async function readSseStream(response, onDelta) {
 /**
  * 构造与柏宝箱 / 柏宝书一致的 SillyTavern 后端代理请求体
  */
-export function buildSTProxyRequestBody(channel, messages, reverseProxy) {
+export function buildSTProxyRequestBody(channel, messages, reverseProxy, resolvedMaxTokens) {
   const effort = String(channel.reasoningEffort || '').trim();
   const common = {
     model: channel.model,
     messages,
     temperature: channel.temperature ?? 0.8,
-    max_tokens: channel.maxTokens ?? 8192,
+    max_tokens: resolvedMaxTokens ?? channel.maxTokens ?? 65535,
     stream: Boolean(channel.stream),
     presence_penalty: 0,
     frequency_penalty: 0,
@@ -169,7 +169,7 @@ export function buildSTProxyRequestBody(channel, messages, reverseProxy) {
 }
 
 async function requestChannelAtUrl(channel, messages, baseUrl, options = {}) {
-  const { signal, onDelta } = options;
+  const { signal, onDelta, minMaxTokens = 0 } = options;
   const ctx = getSTContext();
 
   if (!String(channel.url || '').trim() || !String(channel.model || '').trim()) {
@@ -181,67 +181,94 @@ async function requestChannelAtUrl(channel, messages, baseUrl, options = {}) {
       ? messages.slice(0, -1)
       : messages;
 
-  return withTimeout(channel.timeoutSec, signal, async (reqSignal) => {
-    // 1. 优先走酒馆原生 /api/backends/chat-completions/generate 转发
-    if (ctx && typeof ctx.getRequestHeaders === 'function') {
-      const stBody = buildSTProxyRequestBody(channel, finalMessages, baseUrl);
-      const res = await fetch(ST_GENERATE_URL, {
+  const baseMax = Number(channel.maxTokens) > 0 ? Math.floor(Number(channel.maxTokens)) : 65535;
+  const targetMaxTokens = minMaxTokens > baseMax ? minMaxTokens : baseMax;
+  const effectiveTimeout =
+    minMaxTokens > 0 ? Math.max(Number(channel.timeoutSec) || 180, 300) : channel.timeoutSec;
+
+  const executeWithMaxTokens = (maxTok) =>
+    withTimeout(effectiveTimeout, signal, async (reqSignal) => {
+      // 1. 优先走酒馆原生 /api/backends/chat-completions/generate 转发
+      if (ctx && typeof ctx.getRequestHeaders === 'function') {
+        const stBody = buildSTProxyRequestBody(channel, finalMessages, baseUrl, maxTok);
+        const res = await fetch(ST_GENERATE_URL, {
+          method: 'POST',
+          headers: ctx.getRequestHeaders(),
+          body: JSON.stringify(stBody),
+          signal: reqSignal,
+        });
+
+        if (res.ok) {
+          const content = channel.stream
+            ? await readSseStream(res, onDelta)
+            : extractCompletionContent(await res.json());
+          if (!content) throw new PhubApiError('副 API 返回内容为空');
+          return content;
+        }
+
+        if (res.status !== 404) {
+          const errText = await res.text().catch(() => '');
+          throw new PhubApiError(
+            `副 API 请求失败 (${res.status})：${errText.slice(0, 260)}`,
+            res.status
+          );
+        }
+      }
+
+      // 2. 纯 WebView 直连兜底（当宿主不含 /api/backends/chat-completions/generate 时）
+      const directBody = {
+        model: channel.model,
+        messages: finalMessages,
+        temperature: channel.temperature ?? 0.8,
+        max_tokens: maxTok,
+        stream: Boolean(channel.stream),
+      };
+      if (channel.reasoningEffort) {
+        directBody.reasoning_effort = channel.reasoningEffort;
+      }
+      const headers = { 'Content-Type': 'application/json' };
+      if (channel.key) {
+        headers.Authorization = `Bearer ${channel.key}`;
+      }
+
+      const directRes = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
-        headers: ctx.getRequestHeaders(),
-        body: JSON.stringify(stBody),
+        headers,
+        body: JSON.stringify(directBody),
         signal: reqSignal,
       });
-
-      if (res.ok) {
-        const content = channel.stream
-          ? await readSseStream(res, onDelta)
-          : extractCompletionContent(await res.json());
-        if (!content) throw new PhubApiError('副 API 返回内容为空');
-        return content;
+      if (!directRes.ok) {
+        const errText = await directRes.text().catch(() => '');
+        throw new PhubApiError(
+          `直连副 API 请求失败 (${directRes.status})：${errText.slice(0, 260)}`,
+          directRes.status
+        );
       }
-
-      // 若非端点不存在（如 401/400/429/500），直接抛出具体状态
-      if (res.status !== 404) {
-        const errText = await res.text().catch(() => '');
-        throw new PhubApiError(`副 API 请求失败 (${res.status})：${errText.slice(0, 260)}`, res.status);
-      }
-    }
-
-    // 2. 纯 WebView 直连兜底（当宿主不含 /api/backends/chat-completions/generate 时）
-    const directBody = {
-      model: channel.model,
-      messages: finalMessages,
-      temperature: channel.temperature ?? 0.8,
-      max_tokens: channel.maxTokens ?? 8192,
-      stream: Boolean(channel.stream),
-    };
-    if (channel.reasoningEffort) {
-      directBody.reasoning_effort = channel.reasoningEffort;
-    }
-    const headers = { 'Content-Type': 'application/json' };
-    if (channel.key) {
-      headers.Authorization = `Bearer ${channel.key}`;
-    }
-
-    const directRes = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(directBody),
-      signal: reqSignal,
+      const content = channel.stream
+        ? await readSseStream(directRes, onDelta)
+        : extractCompletionContent(await directRes.json());
+      if (!content) throw new PhubApiError('副 API 返回内容为空');
+      return content;
     });
-    if (!directRes.ok) {
-      const errText = await directRes.text().catch(() => '');
-      throw new PhubApiError(
-        `直连副 API 请求失败 (${directRes.status})：${errText.slice(0, 260)}`,
-        directRes.status
-      );
+
+  try {
+    return await executeWithMaxTokens(targetMaxTokens);
+  } catch (err) {
+    // 若部分严格反代模型上限低于 targetMaxTokens 导致 400 max_tokens 报错，自动回退至渠道原值或 16384/8192 重试
+    if (
+      err instanceof PhubApiError &&
+      err.status === 400 &&
+      /max_tokens|max_completion_tokens|maximum/i.test(err.message)
+    ) {
+      const fallbackTok = baseMax < targetMaxTokens ? baseMax : 16384;
+      try {
+        return await executeWithMaxTokens(fallbackTok);
+      } catch {
+        return executeWithMaxTokens(8192);
+      }
     }
-    const content = channel.stream
-      ? await readSseStream(directRes, onDelta)
-      : extractCompletionContent(await directRes.json());
-    if (!content) throw new PhubApiError('副 API 返回内容为空');
-    return content;
-  });
+    throw err;
+  }
 }
 
 export async function requestViaChannel(channel, messages, options = {}) {
@@ -258,7 +285,7 @@ export async function requestViaMainSTApi(messages, options = {}) {
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   const raw = await ctx.generateRaw({
     prompt: messages,
-    responseLength: 8192,
+    responseLength: 65535,
   });
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   const text = String(raw || '').trim();

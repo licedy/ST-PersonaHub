@@ -15,7 +15,10 @@ import {
   getPersonaMeta,
   getAllPersonaTags,
 } from '../core/storage.js';
-import { openPersonaHubModal } from './manager-modal.js';
+import {
+  openPersonaHubModal,
+  isAnyBackgroundTaskRunning,
+} from './manager-modal.js';
 import { mountNativeInlineTweakerDrawer, escapeHtml } from '../tweaker/tweaker-ui.js';
 
 let nativeFilterTag = 'all';
@@ -84,7 +87,14 @@ export function mountPersonaDescriptionRefineShortcut() {
   btn.id = 'phub-quick-refine-entry';
   btn.className = 'menu_button phub-quick-refine-btn';
   btn.title = '一键打开 AI 人设深度润色与对比';
-  btn.innerHTML = `<span class="fa-solid fa-wand-magic-sparkles"></span><span>人设润色</span>`;
+  const syncQuickBtnLabel = () => {
+    const running = isAnyBackgroundTaskRunning();
+    btn.innerHTML = `<span class="fa-solid ${running ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}"></span><span>${running ? '后台生成中' : '人设润色'}</span>`;
+  };
+  syncQuickBtnLabel();
+  window.addEventListener(PHUB_STATE_CHANGED_EVENT, (ev) => {
+    if (ev?.detail?.reason === 'bg-task-status') syncQuickBtnLabel();
+  });
   btn.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -149,6 +159,7 @@ export function mountNativePersonaPanelEnhancer() {
 
   function renderBar() {
     const tags = getAllPersonaTags();
+    const running = isAnyBackgroundTaskRunning();
     bar.innerHTML = `
       <div class="phub-native-bar-top">
         <input type="search" class="text_pole phub-native-search" placeholder="快速检索 User 人设 / 标签..." value="${escapeHtml(nativeSearchText)}" />
@@ -156,10 +167,10 @@ export function mountNativePersonaPanelEnhancer() {
           <span class="fa-solid ${nativeCompactMode ? 'fa-grip' : 'fa-list'}"></span>
         </button>
         <button type="button" class="menu_button phub-native-btn" data-act="open-weaver" title="AI 生成与润色人设">
-          <span class="fa-solid fa-wand-magic-sparkles"></span> AI 生成
+          <span class="fa-solid ${running ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}"></span> AI 生成
         </button>
-        <button type="button" class="menu_button phub-native-btn phub-native-primary" data-act="open-hub">
-          <span class="fa-solid fa-id-card-clip"></span> 人设管家
+        <button type="button" class="menu_button phub-native-btn phub-native-primary" data-act="open-hub" title="打开人设管家并恢复上次页签与状态">
+          <span class="fa-solid fa-id-card-clip"></span> ${running ? '人设管家 (生成中)' : '人设管家'}
         </button>
       </div>
       ${
@@ -190,11 +201,11 @@ export function mountNativePersonaPanelEnhancer() {
     });
 
     bar.querySelector('[data-act="open-weaver"]')?.addEventListener('click', () => {
-      openPersonaHubModal('weaver', 'generate');
+      openPersonaHubModal('weaver');
     });
 
     bar.querySelector('[data-act="open-hub"]')?.addEventListener('click', () => {
-      openPersonaHubModal('personas');
+      openPersonaHubModal();
     });
 
     bar.querySelectorAll('[data-ntag]').forEach((chip) => {
@@ -230,7 +241,7 @@ export function mountExtensionsMenuTrigger() {
       <div class="fa-solid fa-id-card-clip extensionsMenuExtensionButton"></div>
       <span>User人设管家</span>
     `;
-    item.addEventListener('click', () => openPersonaHubModal('personas'));
+    item.addEventListener('click', () => openPersonaHubModal());
     extMenu.appendChild(item);
   }
 

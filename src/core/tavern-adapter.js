@@ -114,15 +114,106 @@ export function getCurrentCharacterCardSummary() {
   }
   const ch = ctx.characters?.[Number(ctx.characterId)];
   if (!ch) return null;
+  const altGreetings = Array.isArray(ch.data?.alternate_greetings)
+    ? ch.data.alternate_greetings
+    : Array.isArray(ch.alternate_greetings)
+      ? ch.alternate_greetings
+      : [];
   return {
     name: ch.name || ctx.name2 || '',
     avatar: ch.avatar || '',
     description: ch.description || ch.data?.description || '',
     personality: ch.personality || ch.data?.personality || '',
     scenario: ch.scenario || ch.data?.scenario || '',
+    mesExample: ch.mes_example || ch.data?.mes_example || '',
     firstMessage: ch.first_mes || ch.data?.first_mes || '',
+    alternateGreetings: altGreetings.filter((g) => typeof g === 'string' && g.trim()),
     creatorNotes: ch.data?.creator_notes || '',
+    primaryWorldBook: ch.data?.extensions?.world || '',
   };
+}
+
+/**
+ * 获取当前角色卡的完整设定文本（用于生成/润色时作为参考源）
+ */
+export function getFullCharacterInfoText() {
+  const ch = getCurrentCharacterCardSummary();
+  if (!ch) return '';
+  const blocks = [`[角色名称]: ${ch.name}`];
+  if (ch.description) blocks.push(`[角色描述 Description]:\n${ch.description}`);
+  if (ch.personality) blocks.push(`[性格特征 Personality]:\n${ch.personality}`);
+  if (ch.scenario) blocks.push(`[场景背景 Scenario]:\n${ch.scenario}`);
+  return blocks.join('\n\n');
+}
+
+/**
+ * 获取当前角色卡的全部开场白列表（主开场白 #0 + 所有备选开场白 #1..#N），并自动匹配当前聊天第 0 层正在使用的 swipe
+ */
+export function getCharacterGreetingsList() {
+  const ch = getCurrentCharacterCardSummary();
+  if (!ch) return { list: [], activeSwipeIndex: -1 };
+
+  const list = [];
+  if (ch.firstMessage && ch.firstMessage.trim()) {
+    list.push({
+      index: 0,
+      label: `开场白 #1 (主开场白 · ${ch.firstMessage.trim().length}字)`,
+      content: ch.firstMessage.trim(),
+    });
+  }
+
+  const rawAlts = (() => {
+    const ctx = getSTContext();
+    const rawCh =
+      ctx?.characterId !== undefined && ctx?.characterId !== null && ctx?.characterId !== ''
+        ? ctx?.characters?.[Number(ctx.characterId)]
+        : null;
+    return Array.isArray(rawCh?.data?.alternate_greetings)
+      ? rawCh.data.alternate_greetings
+      : Array.isArray(rawCh?.alternate_greetings)
+        ? rawCh.alternate_greetings
+        : [];
+  })();
+
+  rawAlts.forEach((txt, i) => {
+    if (typeof txt === 'string' && txt.trim()) {
+      list.push({
+        index: i + 1,
+        label: `开场白 #${i + 2} (备选 #${i + 1} · ${txt.trim().length}字)`,
+        content: txt.trim(),
+      });
+    }
+  });
+
+  // 自动检测当前聊天第 0 层实际选中的开场白 swipe_id
+  let activeSwipeIndex = list.length > 0 ? list[0].index : -1;
+  const ctx = getSTContext();
+  const firstChatMsg = Array.isArray(ctx?.chat) && ctx.chat.length > 0 ? ctx.chat[0] : null;
+  if (firstChatMsg && !firstChatMsg.is_user && typeof firstChatMsg.swipe_id === 'number') {
+    const matched = list.find((g) => g.index === firstChatMsg.swipe_id);
+    if (matched) {
+      activeSwipeIndex = matched.index;
+    }
+  }
+
+  return { list, activeSwipeIndex };
+}
+
+/**
+ * 读取当前聊天最近 N 条消息文本（供剧情推断/人设补全参考）
+ */
+export function getRecentChatHistoryText(limit = 15) {
+  const ctx = getSTContext();
+  if (!Array.isArray(ctx?.chat) || ctx.chat.length === 0) return '';
+  const count = Math.max(1, Math.min(100, Number(limit) || 15));
+  const slice = ctx.chat.filter((m) => m && !m.is_system && typeof m.mes === 'string').slice(-count);
+  return slice
+    .map((m) => {
+      const speaker = m.is_user ? ctx.name1 || 'User' : m.name || ctx.name2 || 'Char';
+      const clean = m.mes.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+      return `${speaker}: ${clean}`;
+    })
+    .join('\n\n');
 }
 
 /**

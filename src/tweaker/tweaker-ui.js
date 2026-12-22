@@ -78,27 +78,79 @@ function getBindingReadonly(level) {
   return settings.tweaker.chats[`${charName}::${chatId}`] || null;
 }
 
+const tweakerSession = {
+  subTab: 'character', // 'character' | 'chat' | 'ai-gen' | 'library' | 'preview' | 'migrate'
+  editingIndex: -1,
+  editingDraft: null,
+  pickingFromLib: false,
+  libEditingId: null,
+  libDraft: null,
+  aiHint: '',
+  aiTargetLevel: 'character',
+  aiLoading: false,
+  aiAbort: null,
+  aiCandidates: [],
+  aiSelectedIdx: new Set(),
+  migrateJsonText: '',
+  confirmDeleteKey: '',
+};
+
+let activeTweakerRefresh = null;
+
+export function isTweakerAiRunning() {
+  return tweakerSession.aiLoading;
+}
+
+function runTweakerAiPatchBackgroundTask() {
+  if (tweakerSession.aiLoading) return;
+  const controller = new AbortController();
+  tweakerSession.aiAbort = controller;
+  tweakerSession.aiLoading = true;
+  window.dispatchEvent(
+    new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'bg-task-status' } })
+  );
+  activeTweakerRefresh?.();
+
+  (async () => {
+    try {
+      const patches = await generateWorldviewPatchesWithAi({
+        hint: tweakerSession.aiHint,
+        signal: controller.signal,
+      });
+      tweakerSession.aiCandidates = patches;
+      tweakerSession.aiSelectedIdx = new Set(patches.map((_, i) => i));
+      notify(
+        'success',
+        activeTweakerRefresh
+          ? `已生成 ${patches.length} 条世界观适配微调补丁`
+          : `后台已生成 ${patches.length} 条世界观适配微调补丁，打开人设管家即可勾选挂载`
+      );
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        notify('error', err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      tweakerSession.aiLoading = false;
+      tweakerSession.aiAbort = null;
+      window.dispatchEvent(
+        new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'bg-task-status' } })
+      );
+      activeTweakerRefresh?.();
+    }
+  })();
+}
+
 /**
  * 在容器内渲染完整的「设定微调补丁」工作台面板
  */
-export function mountTweakerWorkbench(container, initialSubTab = 'character') {
-  const state = {
-    subTab: initialSubTab, // 'character' | 'chat' | 'ai-gen' | 'library' | 'preview' | 'migrate'
-    editingIndex: -1,
-    editingDraft: null,
-    pickingFromLib: false,
-    libEditingId: null,
-    libDraft: null,
-    aiHint: '',
-    aiTargetLevel: 'character',
-    aiLoading: false,
-    aiCandidates: [],
-    aiSelectedIdx: new Set(),
-    migrateJsonText: '',
-    confirmDeleteKey: '',
-  };
+export function mountTweakerWorkbench(container, initialSubTab = '') {
+  const state = tweakerSession;
+  if (initialSubTab) {
+    state.subTab = initialSubTab;
+  }
 
   function render() {
+    if (!container.isConnected) return;
     const settings = getSettings();
     const charName = getCurrentCharacterName();
     const chatId = getCurrentChatId();
@@ -354,13 +406,7 @@ export function mountTweakerWorkbench(container, initialSubTab = 'character') {
                       <span class="phub-type-tag phub-type-${escapeHtml(cand.type)}">${escapeHtml(PATCH_TYPE_LABELS[cand.type] || cand.type)}</span>
                       <div class="phub-patch-texts">
                         <div class="phub-patch-title">${escapeHtml(cand.label)}</div>
-                        <div class="phub-patch-preview">
-                          ${
-                            cand.type === 'replace'
-                              ? `查找：${escapeHtml(cand.value)}\n替换：${escapeHtml(cand.replacement)}`
-                              : escapeHtml(cand.value)
-                          }
-                        </div>
+                        <div class="phub-patch-preview">${cand.type === 'replace' ? `查找：${escapeHtml(cand.value)}\n替换：${escapeHtml(cand.replacement)}` : escapeHtml(cand.value)}</div>
                       </div>
                     </div>
                   </label>
@@ -379,7 +425,7 @@ export function mountTweakerWorkbench(container, initialSubTab = 'character') {
 
     return `
       <div class="phub-info-banner">
-        <div><strong>跨世界观无损适配</strong>：自动读取当前激活主设 + 角色「<strong>${escapeHtml(charName || '未打开角色卡')}</strong>」的世界观与开场白，生成服饰/表面身份/时代背景微调补丁，完全不污染主设原稿。</div>
+        <div><strong>跨世界观无损适配</strong>：自动读取当前激活主设 + 角色「<strong>${escapeHtml(charName || '未打开角色卡')}</strong>」的世界观与开场白，生成服饰/表面身份/时代背景微调补丁，完全不污染主设原稿（关闭窗口也会在后台继续生成）。</div>
         <div class="phub-muted">当前调用通道：${escapeHtml(apiSummary.label)}</div>
       </div>
       <div class="phub-field">
@@ -389,8 +435,9 @@ export function mountTweakerWorkbench(container, initialSubTab = 'character') {
       <div class="phub-action-bar">
         <button type="button" class="phub-btn phub-btn-primary" data-action="run-ai-patch-gen" ${state.aiLoading ? 'disabled' : ''}>
           <span class="fa-solid ${state.aiLoading ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}"></span>
-          ${state.aiLoading ? '正在分析角色世界观并生成补丁...' : 'AI 一键生成专属微调补丁'}
+          ${state.aiLoading ? '正在后台分析角色世界观并生成补丁...' : 'AI 一键生成专属微调补丁'}
         </button>
+        ${state.aiLoading ? `<button type="button" class="phub-btn phub-btn-danger" data-action="abort-ai-patch-gen"><span class="fa-solid fa-stop"></span> 停止生成</button>` : ''}
       </div>
       ${candidatesHtml}
     `;
@@ -624,6 +671,24 @@ export function mountTweakerWorkbench(container, initialSubTab = 'character') {
       state.aiTargetLevel = e.target.value === 'chat' ? 'chat' : 'character';
     });
 
+    container.querySelector('#phub-ai-patch-hint')?.addEventListener('input', (e) => {
+      state.aiHint = e.target.value;
+    });
+
+    container.querySelector('#phub-migrate-json')?.addEventListener('input', (e) => {
+      state.migrateJsonText = e.target.value;
+    });
+
+    ['#phub-patch-label', '#phub-patch-value', '#phub-patch-replacement'].forEach((sel) => {
+      container.querySelector(sel)?.addEventListener('input', syncPatchDraftFromDom);
+    });
+    container.querySelector('#phub-patch-regex')?.addEventListener('change', syncPatchDraftFromDom);
+
+    ['#phub-lib-name', '#phub-lib-desc', '#phub-lib-val', '#phub-lib-rep'].forEach((sel) => {
+      container.querySelector(sel)?.addEventListener('input', syncLibDraftFromDom);
+    });
+    container.querySelector('#phub-lib-regex')?.addEventListener('change', syncLibDraftFromDom);
+
     container.querySelectorAll('[data-action]').forEach((el) => {
       const action = el.getAttribute('data-action');
       if (action === 'toggle-tweaker-master') return;
@@ -772,20 +837,13 @@ export function mountTweakerWorkbench(container, initialSubTab = 'character') {
           render();
         } else if (action === 'run-ai-patch-gen') {
           const hintInput = container.querySelector('#phub-ai-patch-hint');
-          state.aiHint = hintInput ? hintInput.value : '';
-          state.aiLoading = true;
+          state.aiHint = hintInput ? hintInput.value : state.aiHint;
+          runTweakerAiPatchBackgroundTask();
+        } else if (action === 'abort-ai-patch-gen') {
+          state.aiAbort?.abort();
+          state.aiAbort = null;
+          state.aiLoading = false;
           render();
-          try {
-            const patches = await generateWorldviewPatchesWithAi({ hint: state.aiHint });
-            state.aiCandidates = patches;
-            state.aiSelectedIdx = new Set(patches.map((_, i) => i));
-            notify('success', `已生成 ${patches.length} 条世界观适配微调补丁`);
-          } catch (err) {
-            notify('error', err instanceof Error ? err.message : String(err));
-          } finally {
-            state.aiLoading = false;
-            render();
-          }
         } else if (action === 'apply-ai-candidates') {
           const binding = ensureBinding(state.aiTargetLevel);
           if (!binding) {
@@ -849,8 +907,14 @@ export function mountTweakerWorkbench(container, initialSubTab = 'character') {
     });
   }
 
+  activeTweakerRefresh = render;
   render();
-  return { refresh: render };
+  return {
+    refresh: render,
+    unmount: () => {
+      if (activeTweakerRefresh === render) activeTweakerRefresh = null;
+    },
+  };
 }
 
 /**
