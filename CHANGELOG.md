@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.8] - 2026-12-26
+
+### 新增与修复
+* **人设设定编辑区支持一键放大全屏编辑与自由拖拽拉高（`src/manager/personas-tab.js`、`src/styles/manager.css`）**：
+  * 在主控台「正在编辑」状态栏字数统计旁（以及「多版本管理」抽屉专属设定框上方）新增 **「放大编辑」** 按钮：点击直接挂载独立于下拉抽屉高度限制的大屏宽敞编辑视窗（桌面端 `920px × 85dvh`、手机端沉浸式大屏，自动继承当前浅色/粉白/深色自适应美化主题），所有输入实时双向同步写回当前生效的专属版或通用原版，支持一键跳转 AI 润色、`Esc` 或「完成收起」无缝保留光标返回。
+  * 修复部分酒馆美化主题禁用了 `textarea` 拖拽以及 Flex 弹性高度锁死的问题（`flex: 1 0 auto` + `resize: vertical !important`），现在也可以直接按住编辑框右下角自由向下拉高编辑区。
+* **补齐全局默认 User 头像的酒馆标志性金黄色边框（`src/core/tavern-adapter.js`、`src/manager/personas-tab.js`、`src/styles/manager.css`）**：
+  * 双通道读取 `powerUserSettings.default_persona` 与原生 DOM `#user_avatar_block .avatar-container.default_persona` 状态，确保全局默认 User 识别零遗漏，且「默认」标签不再被聊天/角色锁定条件掩盖。
+  * 在**列表模式**、**头像模式**（含当前选中态）、**右栏主控台大头像**、**手机端底部抽屉**及**大屏放大编辑窗**中，统一为全局默认 User 头像渲染酒馆标志性的金黄色描边与柔光标识（`#eab308`）。
+
 ## [0.1.7] - 2026-12-26
 
 ### 修复与优化

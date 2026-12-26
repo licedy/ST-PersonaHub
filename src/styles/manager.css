@@ -743,15 +743,15 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   }
 
   .phub-inline-body .phub-a-editor-wrap {
-    flex: 1;
-    min-height: 112px;
+    flex: 1 0 auto;
+    min-height: 120px;
     display: flex;
     flex-direction: column;
   }
 
   .phub-inline-body .phub-a-desc-ta {
-    flex: 1;
-    min-height: 100px;
+    flex: 1 0 auto;
+    min-height: 106px;
   }
 }
 
@@ -1025,6 +1025,15 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   color: color-mix(in srgb, var(--phub-accent-ink) 78%, var(--phub-muted));
 }
 
+/* 默认 User 人设头像专属金色黄边标识（还原酒馆原生 default_persona 视觉特征，亮/暗主题与选中态下均清晰醒目） */
+.phub-a-list-ava.is-default,
+.phub-a-tile-img-wrap.is-default,
+.phub-a-ava-box.is-default,
+.phub-a-avatar-tile.is-active .phub-a-tile-img-wrap.is-default {
+  border: 2px solid #eab308 !important;
+  box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.34), 0 0 9px rgba(234, 179, 8, 0.32);
+}
+
 .phub-a-mobile-more {
   display: none;
 }
@@ -1270,10 +1279,112 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   gap: 4px;
 }
 
+.phub-a-editor-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.phub-a-zoom-btn {
+  padding: 2px 8px;
+  min-height: 23px;
+  border-radius: 5px;
+  border: 1px solid var(--phub-border);
+  background: var(--phub-surface);
+  color: var(--phub-text);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.phub-a-zoom-btn:hover {
+  border-color: var(--phub-accent);
+  background: var(--phub-accent-bg);
+  color: var(--phub-accent-ink);
+}
+
 .phub-a-desc-ta {
   min-height: 120px;
   font-size: 0.84rem;
   line-height: 1.52;
+  resize: vertical !important;
+}
+
+/* 全视口沉浸式人设描述放大编辑器弹窗 */
+.phub-desc-zoom-overlay {
+  z-index: 32800;
+}
+
+.phub-desc-zoom-dialog {
+  width: min(920px, 95vw);
+  height: min(85dvh, 820px);
+  max-height: 90dvh;
+}
+
+.phub-desc-zoom-head {
+  padding: 10px 15px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.phub-desc-zoom-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.phub-desc-zoom-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.phub-desc-zoom-name {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--phub-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phub-desc-zoom-sub {
+  font-size: 0.78rem;
+  color: var(--phub-muted);
+}
+
+.phub-desc-zoom-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.phub-desc-zoom-body {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+}
+
+.phub-desc-zoom-ta {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  resize: none !important;
+  font-size: 0.91rem;
+  line-height: 1.62;
+  padding: 13px 15px;
 }
 
 .phub-a-adv-bar {

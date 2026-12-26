@@ -60,6 +60,7 @@ import {
 } from './persona-variants.js';
 import { buildInteractiveDiffBlocks } from '../weaver/diff-viewer.js';
 import { escapeHtml } from '../tweaker/tweaker-ui.js';
+import { applyAdaptiveThemeVars } from '../core/theme-sync.js';
 
 const SMART_FILTER_SAME_USER = '__smart_same_user__';
 const SMART_FILTER_HAS_VARIANT = '__smart_has_variant__';
@@ -97,10 +98,10 @@ function buildCleanListSubtitle(item) {
 function buildCleanRightStatus(item) {
   const flags = [];
   if (item.isActive) flags.push('当前');
+  if (item.isDefault) flags.push('默认');
   if (item.isChatLocked) flags.push('锁聊天');
   else if (item.isBoundToCurrentChar) flags.push('锁角色');
-  else if (item.isDefault) flags.push('默认');
-  else if (item.meta.pinned) flags.push('置顶');
+  else if (!item.isDefault && item.meta.pinned) flags.push('置顶');
   return flags.join(' · ');
 }
 
@@ -294,7 +295,7 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
             const fullTip = `${p.name} — ${buildCleanListSubtitle(p)}`;
             return `
           <div class="phub-a-avatar-tile ${p.isActive ? 'is-active' : ''}" data-act="select-persona" data-id="${escapeHtml(p.avatarId)}" title="${escapeHtml(fullTip)}">
-            <div class="phub-a-tile-img-wrap">
+            <div class="phub-a-tile-img-wrap ${p.isDefault ? 'is-default' : ''}">
               <img class="phub-a-tile-img" src="${escapeHtml(p.thumbnailUrl)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.src='/img/user-default.png'" />
               <button type="button" class="phub-a-mobile-more is-tile" data-act="open-mobile-sheet" data-id="${escapeHtml(p.avatarId)}" aria-label="人设操作">⋯</button>
             </div>
@@ -316,7 +317,7 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
             const subLine = buildCleanListSubtitle(p);
             return `
               <div class="phub-a-list-card ${p.isActive ? 'is-active' : ''}" data-act="select-persona" data-id="${escapeHtml(p.avatarId)}">
-                <img class="phub-a-list-ava" src="${escapeHtml(p.thumbnailUrl)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.src='/img/user-default.png'" />
+                <img class="phub-a-list-ava ${p.isDefault ? 'is-default' : ''}" src="${escapeHtml(p.thumbnailUrl)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.src='/img/user-default.png'" />
                 <div class="phub-a-list-info">
                   <div class="phub-a-list-top">
                     <span class="phub-a-list-name">${escapeHtml(p.name)}</span>
@@ -548,7 +549,7 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
       <div class="phub-a-console-card">
         <!-- 1. 顶部身份与全套原生操作栏 -->
         <div class="phub-a-id-head">
-          <div class="phub-a-ava-box" data-act="change-current-avatar" title="点击更换当前人设头像（支持酒馆原生裁切）">
+          <div class="phub-a-ava-box ${activeItem.isDefault ? 'is-default' : ''}" data-act="change-current-avatar" title="点击更换当前人设头像（支持酒馆原生裁切）">
             <img class="phub-a-console-ava" src="${escapeHtml(activeItem.thumbnailUrl)}" alt="${escapeHtml(activeItem.name)}" onerror="this.src='/img/user-default.png'" />
             <span class="phub-a-ava-edit-hint">换头像</span>
           </div>
@@ -646,9 +647,9 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
 
         ${variantDrawerHtml}
 
-        <!-- 4. 实时同步人设描述正文编辑区 -->
+        <!-- 4. 实时同步人设描述正文编辑区（支持右下角拖拽拉高 + 一键全屏放大编辑） -->
         <div class="phub-a-editor-wrap">
-          <div class="phub-between">
+          <div class="phub-between" style="gap:6px;">
             <span class="phub-muted" style="font-size:0.79rem;">
               ${
                 isVariantLive
@@ -656,9 +657,15 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
                   : `正在编辑：<strong>默认通用原版设定</strong>`
               }
             </span>
-            <span class="phub-muted phub-num" style="font-size:0.78rem;" id="phub-live-desc-stat">
-              ${shownEditorText.length} 字${snap.activeTokenCount ? ` · ${snap.activeTokenCount} Tokens` : ''}
-            </span>
+            <div class="phub-a-editor-tools">
+              <span class="phub-muted phub-num" style="font-size:0.78rem;" id="phub-live-desc-stat">
+                ${shownEditorText.length} 字${snap.activeTokenCount ? ` · ${snap.activeTokenCount} Tokens` : ''}
+              </span>
+              <button type="button" class="phub-a-zoom-btn" data-act="zoom-live-desc" title="打开大窗口沉浸放大编辑（实时自动同步保存）">
+                <span class="fa-solid fa-up-right-and-down-left-from-center"></span>
+                <span>放大编辑</span>
+              </button>
+            </div>
           </div>
           <textarea class="phub-textarea phub-a-desc-ta" id="phub-live-persona-desc" rows="10" placeholder="在此直接编写或粘贴人设设定（实时自动同步至酒馆，无需手动点保存）...">${escapeHtml(shownEditorText)}</textarea>
         </div>
@@ -685,7 +692,7 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
         <div class="phub-m-sheet" data-stop-sheet="1">
           <div class="phub-m-sheet-handle"></div>
           <div class="phub-m-sheet-head">
-            <img class="phub-a-list-ava" src="${escapeHtml(sheetTarget.thumbnailUrl)}" alt="" onerror="this.src='/img/user-default.png'" />
+            <img class="phub-a-list-ava ${sheetTarget.isDefault ? 'is-default' : ''}" src="${escapeHtml(sheetTarget.thumbnailUrl)}" alt="" onerror="this.src='/img/user-default.png'" />
             <div class="phub-a-list-info">
               <div class="phub-a-list-name">${escapeHtml(sheetTarget.name)}</div>
               <div class="phub-a-list-sub">${escapeHtml(buildCleanListSubtitle(sheetTarget))}</div>
@@ -859,6 +866,10 @@ function renderVariantManagerSubpanel(snap, targetKey, ctxHooks) {
                     ? `<button type="button" class="phub-btn phub-btn-xs" data-vact="fill-var-from-weaver">填入 AI 结果</button>`
                     : ''
                 }
+                <button type="button" class="phub-a-zoom-btn" data-vact="zoom-var-desc" title="放大编辑此专属版设定正文">
+                  <span class="fa-solid fa-up-right-and-down-left-from-center"></span>
+                  <span>放大</span>
+                </button>
               </div>
             </div>
             <textarea class="phub-textarea" id="phub-var-desc" rows="7">${escapeHtml(draft.description)}</textarea>
@@ -936,6 +947,109 @@ function renderVariantManagerSubpanel(snap, targetKey, ctxHooks) {
       ${listHtml}
     </div>
   `;
+}
+
+/**
+ * 打开全视口沉浸式人设正文放大编辑器（直接挂载至 document.body，不受抽屉高度或 backdrop-filter 裁剪限制，实时双向同步）
+ */
+function openMaximizedDescriptionEditor({
+  activeItem,
+  subtitleHtml,
+  initialValue,
+  sourceTextarea,
+  onInputSync,
+  onSendToWeaver,
+}) {
+  if (typeof document === 'undefined') return;
+  document.getElementById('phub-desc-zoom-overlay')?.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'phub-desc-zoom-overlay';
+  overlay.className = 'phub-modal-overlay phub-desc-zoom-overlay';
+  applyAdaptiveThemeVars(overlay, getSettings().ui);
+
+  overlay.innerHTML = `
+    <div class="phub-modal-dialog phub-desc-zoom-dialog" role="dialog" aria-modal="true" aria-label="放大编辑人设设定">
+      <div class="phub-modal-header phub-desc-zoom-head">
+        <div class="phub-desc-zoom-id">
+          <img class="phub-a-list-ava ${activeItem.isDefault ? 'is-default' : ''}" src="${escapeHtml(activeItem.thumbnailUrl)}" alt="" onerror="this.src='/img/user-default.png'" />
+          <div class="phub-desc-zoom-titles">
+            <div class="phub-desc-zoom-name">${escapeHtml(activeItem.name)}</div>
+            <div class="phub-desc-zoom-sub">${subtitleHtml}</div>
+          </div>
+        </div>
+        <div class="phub-desc-zoom-actions">
+          <span class="phub-muted phub-num" id="phub-zoom-char-stat">${initialValue.length} 字</span>
+          ${
+            onSendToWeaver
+              ? `<button type="button" class="phub-btn phub-btn-xs" data-zact="to-weaver">
+                  <span class="fa-solid fa-wand-magic-sparkles"></span> AI 润色
+                </button>`
+              : ''
+          }
+          <button type="button" class="phub-btn phub-btn-primary phub-btn-xs" data-zact="close">
+            <span class="fa-solid fa-compress"></span> 完成收起
+          </button>
+        </div>
+      </div>
+      <div class="phub-desc-zoom-body">
+        <textarea class="phub-textarea phub-desc-zoom-ta" id="phub-desc-zoom-ta" placeholder="在此编写完整人设设定（所有修改均实时自动同步保存）..."></textarea>
+      </div>
+    </div>
+  `;
+
+  // 防止点击遮罩冒泡触发酒馆抽屉收起，同时保护打字内容防误触
+  overlay.addEventListener('mousedown', (ev) => ev.stopPropagation());
+  overlay.addEventListener('click', (ev) => ev.stopPropagation());
+
+  document.body.appendChild(overlay);
+
+  const zoomTa = overlay.querySelector('#phub-desc-zoom-ta');
+  const zoomStat = overlay.querySelector('#phub-zoom-char-stat');
+  if (zoomTa) {
+    zoomTa.value = initialValue;
+    if (sourceTextarea) {
+      try {
+        zoomTa.setSelectionRange(
+          sourceTextarea.selectionStart || 0,
+          sourceTextarea.selectionEnd || 0
+        );
+      } catch {
+        // ignore
+      }
+    }
+    requestAnimationFrame(() => zoomTa.focus());
+
+    zoomTa.addEventListener('input', () => {
+      const val = zoomTa.value;
+      if (zoomStat) zoomStat.textContent = `${val.length} 字`;
+      onInputSync(val);
+    });
+  }
+
+  const closeZoom = () => {
+    window.removeEventListener('keydown', onEscKey, true);
+    overlay.remove();
+    if (sourceTextarea && sourceTextarea.isConnected) {
+      sourceTextarea.focus();
+    }
+  };
+
+  const onEscKey = (ev) => {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeZoom();
+    }
+  };
+  window.addEventListener('keydown', onEscKey, true);
+
+  overlay.querySelector('[data-zact="close"]')?.addEventListener('click', closeZoom);
+  overlay.querySelector('[data-zact="to-weaver"]')?.addEventListener('click', () => {
+    const curVal = zoomTa ? zoomTa.value : initialValue;
+    closeZoom();
+    onSendToWeaver?.(curVal);
+  });
 }
 
 function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
@@ -1170,6 +1284,24 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
         if (!state.editingVariantDraft) return;
         state.editingVariantDraft.description = state.weaverOutput;
         rerender();
+      } else if (vact === 'zoom-var-desc') {
+        if (!state.editingVariantDraft) return;
+        const varTa = bodyEl.querySelector('#phub-var-desc');
+        const initVal = varTa ? varTa.value : state.editingVariantDraft.description || '';
+        openMaximizedDescriptionEditor({
+          activeItem,
+          subtitleHtml: `正在编辑专属版本草稿：<strong style="color:var(--phub-accent-ink);">${escapeHtml(state.editingVariantDraft.name || '未命名专属版')}</strong>（完成后请点保存专属版）`,
+          initialValue: initVal,
+          sourceTextarea: varTa,
+          onInputSync: (nextVal) => {
+            if (state.editingVariantDraft) {
+              state.editingVariantDraft.description = nextVal;
+            }
+            if (varTa && varTa.isConnected) {
+              varTa.value = nextVal;
+            }
+          },
+        });
       } else if (vact === 'save-variant-edit') {
         if (!state.editingVariantDraft) return;
         const draft = state.editingVariantDraft;
@@ -1489,6 +1621,57 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
         } catch (err) {
           notify('error', err instanceof Error ? err.message : String(err));
         }
+        return;
+      }
+
+      if (act === 'zoom-live-desc') {
+        const srcTa = bodyEl.querySelector('#phub-live-persona-desc');
+        const snapNow = getNativePersonasSnapshot();
+        const vsNow = resolvePersonaVariantState(activeItem.avatarId, snapNow);
+        const isVarNow = vsNow.mode === 'variant' && Boolean(vsNow.activeVariant);
+        const curVal =
+          srcTa?.value ??
+          (isVarNow ? vsNow.activeVariant.description : vsNow.baseText) ??
+          '';
+        const subHtml = isVarNow
+          ? `正在放大编辑：<strong style="color:var(--phub-accent-ink);">专属版「${escapeHtml(vsNow.activeVariant.name)}」</strong>（实时同步 · 切至其他角色自动恢复原版）`
+          : `正在放大编辑：<strong>默认通用原版设定</strong>（实时自动同步至酒馆）`;
+
+        openMaximizedDescriptionEditor({
+          activeItem,
+          subtitleHtml: subHtml,
+          initialValue: curVal,
+          sourceTextarea: srcTa,
+          onInputSync: (newText) => {
+            const latestSnap = getNativePersonasSnapshot();
+            const latestVs = resolvePersonaVariantState(activeItem.avatarId, latestSnap);
+            if (latestVs.mode === 'variant' && latestVs.activeVariant) {
+              const meta = getPersonaMeta(actKey);
+              const targetVar = meta.variants.find((v) => v.id === latestVs.activeVariant.id);
+              if (targetVar) {
+                targetVar.description = newText;
+                targetVar.updatedAt = Date.now();
+              }
+              writeActivePersonaDescription(newText, activeItem.avatarId);
+            } else {
+              updateUniversalBaseDescription(newText, activeItem.avatarId);
+            }
+            if (srcTa && srcTa.isConnected) {
+              srcTa.value = newText;
+            }
+            const statEl = bodyEl.querySelector('#phub-live-desc-stat');
+            if (statEl) statEl.textContent = `${newText.length} 字`;
+          },
+          onSendToWeaver: (latestVal) => {
+            state.tab = 'weaver';
+            state.weaverMode = 'refine';
+            state.weaverBaseForDiff = latestVal;
+            persistWeaverDraftState();
+            saveSettings('send-console-to-weaver');
+            refreshWorldBooksAndEntries();
+            fullRender();
+          },
+        });
         return;
       }
 

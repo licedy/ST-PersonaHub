@@ -305,7 +305,21 @@ export function getNativePersonasSnapshot() {
   }
 
   const chatLockedAvatar = ctx?.chatMetadata?.persona || '';
-  const defaultAvatar = pu.default_persona || '';
+  let defaultAvatar = pu.default_persona || '';
+  const domDefaultSet = new Set();
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('#user_avatar_block .avatar-container').forEach((card) => {
+      const aid = card.getAttribute('data-avatar-id') || '';
+      if (!aid) return;
+      if (
+        card.classList.contains('default_persona') ||
+        Boolean(card.querySelector('.default_persona'))
+      ) {
+        domDefaultSet.add(aid);
+        if (!defaultAvatar) defaultAvatar = aid;
+      }
+    });
+  }
 
   // 角色/群聊绑定的 persona 检测（兼容单角色 avatar 与 groupId）
   const currentChar = getCurrentCharacterCardSummary();
@@ -344,7 +358,7 @@ export function getNativePersonasSnapshot() {
       depth: Number.isFinite(Number(detail.depth)) ? Number(detail.depth) : 4,
       role: Number.isFinite(Number(detail.role)) ? Number(detail.role) : 0,
       isActive: avatarId === activeAvatar,
-      isDefault: avatarId === defaultAvatar,
+      isDefault: (Boolean(defaultAvatar) && avatarId === defaultAvatar) || domDefaultSet.has(avatarId),
       isChatLocked: avatarId === chatLockedAvatar,
       isBoundToCurrentChar: boundToCurrentChar,
       connectionsCount: connections.length,
