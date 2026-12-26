@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.6] - 2026-12-26
+
+### 修复与优化
+* **修复酒馆原生「用户设定」抽屉接管后显示为空白长条的问题（`src/manager/persona-panel.js`、`src/styles/manager.css`）**：
+  * 修复此前将 `#phub-native-takeover-root` 挂载在深层嵌套的 `#persona-management-block` 内，导致 `#PersonaManagement` 直接子级隐藏选择器误将外层 `.scrollableInner` 包裹容器一并隐藏的问题；现统一将接管根节点直接作为 `#PersonaManagement` 的直接子节点挂载，并加固自定义浅色/粉白美化主题与 MovingUI 浮动窗口下的自适应高度、宽度与层级特异性。
+  * 新增 `#PersonaManagement` 展开状态监听（`closedDrawer` ⇄ `openDrawer`），打开抽屉时自动同步自适应美化主题变量与人设快照。
+* **完善「是否接管原生界面」可选项与不接管时的独立入口体验（`src/manager/persona-panel.js`、`src/manager/manager-modal.js`）**：
+  * 在酒馆顶部「扩展（`#extensions_settings`）→ Persona Hub」折叠面板、接管工作台右上角（「关闭接管」/「独立窗口」按钮）以及「渠道与设置」页签均提供一键开关 **「接管酒馆原生『用户设定』界面」**。
+  * **关闭接管时沿用单独入口**：100% 保持酒馆原生用户设定面板原样不变，所有单独入口（原生用户设定面板顶部「人设管家」按钮、描述旁「人设润色」、左下角魔棒菜单「User人设管家」、扩展面板快捷按钮）均统一打开独立的防误关悬浮弹窗工作台，互不干扰。
+
 ## [0.1.5] - 2026-12-25
 
 ### 新增与界面重做

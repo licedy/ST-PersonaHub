@@ -1,7 +1,7 @@
 export const PLUGIN_ID = 'st_persona_hub';
 export const PLUGIN_FOLDER_NAME = 'st-persona-hub';
 export const PLUGIN_DISPLAY_NAME = 'Persona Hub (User人设管家)';
-export const PLUGIN_VERSION = '0.1.5';
+export const PLUGIN_VERSION = '0.1.6';
 
 // 柏宝箱 (ST-BaiBai-Tools) / 柏宝书 (ST-BaiBai-Book) 共享副 API 渠道协议常量
 export const BAIBAI_SHARED_CHANNELS_KEY = 'baibai_api_channels';

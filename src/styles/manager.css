@@ -568,41 +568,47 @@
  * 方案 A · 无损接管酒馆原生 #PersonaManagement 用户设定抽屉 + 双端自适应工作台
  * ============================================================================ */
 
+html body #PersonaManagement.phub-drawer-takeover:not(.closedDrawer) {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: calc(100dvh - var(--topBarBlockSize, 48px) - 10px) !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box !important;
+}
+
 @media (min-width: 820px) {
-  #PersonaManagement.phub-drawer-takeover {
+  html body:not(.movingUI) #PersonaManagement.phub-drawer-takeover:not(.closedDrawer) {
     width: min(1040px, calc(100vw - 24px)) !important;
     max-width: calc(100vw - 24px) !important;
+    margin-inline: auto !important;
     padding: 10px 12px !important;
-    box-sizing: border-box !important;
+  }
+
+  html body.movingUI #PersonaManagement.phub-drawer-takeover:not(.closedDrawer) {
+    min-width: min(780px, calc(100vw - 24px));
+    padding: 10px 12px !important;
   }
 }
 
 @media (max-width: 819px) {
-  #PersonaManagement.phub-drawer-takeover {
+  html body #PersonaManagement.phub-drawer-takeover:not(.closedDrawer) {
     width: 100% !important;
     max-width: 100vw !important;
     padding: 6px 8px !important;
-    box-sizing: border-box !important;
   }
 }
 
-/* 接管激活时仅用 CSS 隐藏原生旧排版（保留全部原生 DOM 节点以确保头像裁切/上传/备份 100% 原生可用） */
-#PersonaManagement.phub-drawer-takeover > :not(#persona-management-block):not(#phub-return-takeover-bar):not(#phub-native-takeover-root) {
-  display: none !important;
-}
-
-#persona-management-block.phub-block-takeover {
-  display: block !important;
-  width: 100% !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-
-#persona-management-block.phub-block-takeover > :not(#phub-native-takeover-root) {
+/* 接管激活时仅隐藏 #PersonaManagement 其余原生直接子节点（保留全部原生 DOM 节点供头像裁切/上传/备份调用） */
+html body #PersonaManagement.phub-drawer-takeover > [data-phub-hidden-native="1"],
+html body #PersonaManagement.phub-drawer-takeover > :not(#phub-native-takeover-root):not(#phub-return-takeover-bar) {
   display: none !important;
 }
 
 .phub-return-takeover-bar {
+  width: 100%;
+  flex: 0 0 100%;
+  box-sizing: border-box;
   margin: 0 0 8px;
   padding: 7px 11px;
   border-radius: 8px;
@@ -617,9 +623,21 @@
   gap: 8px;
 }
 
-.phub-native-takeover-root {
-  width: 100%;
-  box-sizing: border-box;
+#phub-native-takeover-root {
+  display: none;
+}
+
+html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
+  display: block !important;
+  flex: 1 1 100% !important;
+  grid-column: 1 / -1 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  box-sizing: border-box !important;
   color: var(--phub-text);
 }
 

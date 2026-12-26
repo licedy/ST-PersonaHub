@@ -1069,10 +1069,10 @@
     <div class="scheme-brief">
       <div class="scheme-brief-main">
         <div class="scheme-brief-title">
-          方案 A 正式实装版 (<span id="plugin-version">v0.1.5</span>) · 无损接管酒馆原生用户设定抽屉 + 列表/纯头像双布局
+          方案 A 正式实装版 (<span id="plugin-version">v0.1.6</span>) · 可选接管酒馆原生抽屉 / 不接管沿用独立弹窗入口 + 列表/纯头像双布局
         </div>
         <div class="scheme-brief-desc">
-          人设库支持「列表 ⇄ 纯头像（仅头像与名字）」一键切换；右侧主控台完整集成酒馆原生重命名、备注与标签、复制（含头像克隆）、删除、换头像、三大锁定（锁定聊天 / 锁定角色 / 设为默认）、角色专属多版本与原生世界书/注入位置设置。
+          已修复原生抽屉嵌套层级导致的空白条问题；「是否接管原生界面」可自由开关（不接管时保持原生面板不变并沿用独立弹窗入口）。人设库支持「列表 ⇄ 纯头像」切换，完整集成重命名、备注与标签、复制、删除、换头像及三大原生锁定。
         </div>
       </div>
       <div class="entry-sim-bar">
@@ -1740,10 +1740,10 @@
           <div class="inline-edit-box">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <div>
-                <strong>完整接管酒馆原生「用户设定」抽屉界面（推荐）</strong>
-                <div style="color:var(--ink-2);">随时可一键退回酒馆原生界面或独立防误关弹窗，全部头像与原生配置 100% 互通</div>
+                <strong>接管酒馆原生「用户设定」界面（可选项）</strong>
+                <div style="color:var(--ink-2);">关闭接管后保持酒馆原生用户面板原样不变，沿用原生面板「人设管家」按钮、左下角魔棒菜单或扩展面板的单独入口打开独立防误关弹窗</div>
               </div>
-              <button type="button" class="ph-ghost-btn" data-act="toggle-native">预览原生回退</button>
+              <button type="button" class="ph-ghost-btn" data-act="toggle-native">切换不接管(独立入口)预览</button>
             </div>
           </div>
         </div>
@@ -1806,13 +1806,13 @@
       let bodyHtml = '';
       if (state.nativeFallbackPreview) {
         bodyHtml = `
-          <div class="inspector-pane" style="text-align:center; padding:32px 16px;">
-            <div style="font-weight:700; font-size:14px;">当前处于酒馆原生「用户设定」界面</div>
-            <div style="font-size:12.5px; color:var(--ink-2); max-width:420px; margin:4px auto 12px;">
-              无损 DOM 接管机制：底层 #persona_description、原生头像裁切上传、三个原生锁定按钮与备份恢复全部原样保留在页面中，随时可一键返回人设管家接管界面。
+          <div class="inspector-pane" style="text-align:center; padding:28px 16px;">
+            <div style="font-weight:700; font-size:14px;">当前处于「不接管原生界面 · 沿用单独入口」模式</div>
+            <div style="font-size:12.5px; color:var(--ink-2); max-width:440px; margin:4px auto 12px;">
+              酒馆原生「用户设定」面板 100% 保持原样；你可以通过原生面板顶部的「人设管家」按钮、聊天框左下角魔棒菜单或扩展面板的单独入口打开独立防误关弹窗，也可以随时重新开启原生接管。
             </div>
-            <div>
-              <button type="button" class="ph-btn ph-btn-primary" data-act="toggle-native">返回人设管家接管界面</button>
+            <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="ph-btn ph-btn-primary" data-act="toggle-native">打开人设管家 / 重新开启接管预览</button>
             </div>
           </div>
         `;
@@ -1891,9 +1891,9 @@
               <span class="ph-head-meta">当前生效：<strong>${esc(activeP.name)}</strong>${activeVar ? ` · ${esc(activeVar.name)}` : ''}</span>
             </div>
             <div class="ph-head-tools">
-              ${!isMobile ? `<button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已导出酒馆原生人设备份">备份</button><button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已打开酒馆原生人设恢复文件选择">恢复</button>` : ''}
+              ${!isMobile ? `<button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已导出酒馆原生人设备份">备份</button><button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已打开酒馆原生人设恢复文件选择">恢复</button><button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已在独立悬浮弹窗中打开人设管家">独立窗口</button>` : ''}
               <button type="button" class="ph-ghost-btn" data-act="toggle-native">
-                ${state.nativeFallbackPreview ? '恢复接管' : '原生界面'}
+                ${state.nativeFallbackPreview ? '开启接管' : '关闭接管(独立入口)'}
               </button>
             </div>
           </div>

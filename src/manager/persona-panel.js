@@ -1,13 +1,10 @@
 /**
- * 原生 User Persona 面板无损接管与快捷入口挂载控制器
+ * 原生 User Persona 面板可选无损接管与独立入口挂载控制器
  *
- * 1. 默认启用「方案 A · 无损完整接管」：
- *    - 在酒馆原生 `#persona-management-block` 内挂载 `#phub-native-takeover-root`，并在 `#PersonaManagement` 添加 `.phub-drawer-takeover`；
- *    - 原生 DOM 节点（如 `#avatar_upload_file` 裁切上传、`#persona_set_image_button`、`#persona_description`、`#lock_*`、`#personas_backup`）100% 保留在页面中，仅通过 CSS 隐藏原生旧排版，确保一切原生裁切弹窗与存储零兼容隐患；
- *    - 支持一键点击「原生界面」临时切回酒馆原生布局，并在顶部提供「返回 Persona Hub 接管界面」一键切回条；
- *    - 智能监听原生 `#user_avatar_block` 的头像列表增删/换头像变化（忽略描述文本改动，绝不打断打字光标），上传或裁切完头像自动同步刷新！
- * 2. 当用户手动关闭完整接管或临时切回原生界面时，保留原有的原生面板轻量增强（人设润色按钮、专属覆盖胶囊条、快捷检索栏、设定微调折叠抽屉）。
- * 3. 在聊天输入框左侧扩展魔棒菜单 (`#extensionsMenu`) 与扩展设置面板 (`#extensions_settings`) 注入快捷入口。
+ * 1. 「接管酒馆原生用户设定界面」为可选项（settings.ui.takeoverNativePanel，可在扩展面板、工作台设置页或接管顶栏一键开关）：
+ *    - 开启接管时：将 `#phub-native-takeover-root` 直接作为 `#PersonaManagement` 的直接子节点挂载（避免嵌套在 `.scrollableInner` / `#persona-management-block` 内被外层隐藏规则误伤导致空白条），其余原生直接子节点仅通过 `data-phub-hidden-native="1"` 隐藏，100% 保留原生裁切上传、描述框、锁定与备份节点；
+ *    - 关闭接管时：100% 保持酒馆原生「用户设定」界面原样，并沿用单独入口（原生面板顶部「人设管家」按钮、描述旁「人设润色」、左下角魔棒菜单「User人设管家」、顶部扩展设置面板入口）打开独立防误关弹窗！
+ * 2. 智能监听 `#PersonaManagement` 展开状态与 `#user_avatar_block` 头像增删/更换，零光标打断实时同步。
  */
 
 import {
@@ -17,6 +14,7 @@ import {
 } from '../constants.js';
 import {
   getSettings,
+  saveSettings,
   getPersonaMeta,
   getAllPersonaTags,
 } from '../core/storage.js';
@@ -48,10 +46,13 @@ let nativeFilterTag = 'all';
 let nativeSearchText = '';
 let nativeCompactMode = false;
 let panelObserverBound = false;
+let drawerClassObserverBound = false;
 let avatarListObserverBound = false;
 let lastAvatarSignature = '';
+let lastDrawerOpenState = false;
 let remountTimer = null;
 let avatarRefreshTimer = null;
+let renderEnhancerBarFn = null;
 
 function computeNativeAvatarSignature(avatarBlock) {
   if (!avatarBlock) return '';
@@ -66,14 +67,37 @@ function computeNativeAvatarSignature(avatarBlock) {
   return parts.join('|');
 }
 
+function setNativeDrawerChildrenHidden(drawer, hidden) {
+  if (!drawer) return;
+  Array.from(drawer.children).forEach((child) => {
+    if (!(child instanceof HTMLElement)) return;
+    if (
+      child.id === 'phub-native-takeover-root' ||
+      child.id === 'phub-return-takeover-bar'
+    ) {
+      child.removeAttribute('data-phub-hidden-native');
+      return;
+    }
+    if (hidden) {
+      if (child.getAttribute('data-phub-hidden-native') !== '1') {
+        child.setAttribute('data-phub-hidden-native', '1');
+      }
+    } else if (child.hasAttribute('data-phub-hidden-native')) {
+      child.removeAttribute('data-phub-hidden-native');
+    }
+  });
+}
+
 /**
- * 同步酒馆原生 `#PersonaManagement` 抽屉的「完整接管 ⇄ 原生界面」状态
+ * 同步酒馆原生 `#PersonaManagement` 抽屉的「接管模式 ⇄ 原生界面（独立入口模式）」状态
  */
 export function syncNativeDrawerTakeover() {
   if (typeof document === 'undefined') return false;
   const drawer = document.getElementById('PersonaManagement');
-  const block = document.getElementById('persona-management-block') || drawer;
-  if (!drawer || !block) return false;
+  if (!drawer) return false;
+
+  // 清理旧版本可能遗留在内部子容器上的类
+  document.getElementById('persona-management-block')?.classList.remove('phub-block-takeover');
 
   const settings = getSettings();
   const tempFallback = isTemporaryNativeFallback();
@@ -84,23 +108,27 @@ export function syncNativeDrawerTakeover() {
 
   if (shouldTakeover) {
     drawer.classList.add('phub-drawer-takeover');
-    block.classList.add('phub-block-takeover');
     if (returnBar) returnBar.style.display = 'none';
 
     if (!takeoverRoot) {
       takeoverRoot = document.createElement('div');
       takeoverRoot.id = 'phub-native-takeover-root';
       takeoverRoot.className = 'phub-native-takeover-root';
-      block.insertBefore(takeoverRoot, block.firstChild);
+    }
+    // 关键修复：必须直接挂载为 #PersonaManagement 的直接子节点，绝不可放入深层 #persona-management-block 内
+    if (takeoverRoot.parentElement !== drawer) {
+      drawer.insertBefore(takeoverRoot, drawer.firstChild);
     }
     takeoverRoot.style.display = '';
+    setNativeDrawerChildrenHidden(drawer, true);
     mountInlinePersonaHubWorkspace(takeoverRoot);
     return true;
   }
 
-  // 处于临时「原生界面」或用户关闭了完整接管
+  // 未开启原生接管 或 处于临时「原生界面」模式：完整恢复酒馆原生界面
   drawer.classList.remove('phub-drawer-takeover');
-  block.classList.remove('phub-block-takeover');
+  setNativeDrawerChildrenHidden(drawer, false);
+
   if (takeoverRoot) {
     unmountInlinePersonaHubWorkspace();
     takeoverRoot.style.display = 'none';
@@ -112,14 +140,31 @@ export function syncNativeDrawerTakeover() {
       returnBar.id = 'phub-return-takeover-bar';
       returnBar.className = 'phub-return-takeover-bar';
       returnBar.innerHTML = `
-        <span>当前正在查看酒馆原生「用户设定」界面（适合排查原生控件或特殊设置）</span>
-        <button type="button" class="menu_button phub-native-mini-btn" data-act="return-phub">
-          <span class="fa-solid fa-rotate-left"></span> 返回人设管家接管界面
-        </button>
+        <span>当前正在临时查看酒馆原生「用户设定」界面</span>
+        <div class="phub-native-variant-actions">
+          <button type="button" class="menu_button phub-native-mini-btn" data-act="disable-takeover-perm" title="关闭原生接管，后续通过独立弹窗入口打开人设管家">
+            关闭原生接管（改用独立入口）
+          </button>
+          <button type="button" class="menu_button phub-native-mini-btn" data-act="return-phub">
+            <span class="fa-solid fa-rotate-left"></span> 返回接管界面
+          </button>
+        </div>
       `;
       returnBar.querySelector('[data-act="return-phub"]')?.addEventListener('click', () => {
         setTemporaryNativeFallback(false);
       });
+      returnBar.querySelector('[data-act="disable-takeover-perm"]')?.addEventListener('click', () => {
+        const cur = getSettings();
+        cur.ui.takeoverNativePanel = false;
+        setTemporaryNativeFallback(false);
+        saveSettings('ui-takeover-disabled');
+        window.dispatchEvent(
+          new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'takeover-toggled' } })
+        );
+        notify('info', '已关闭原生面板接管，可随时通过「人设管家」按钮或魔棒菜单单独打开');
+      });
+    }
+    if (returnBar.parentElement !== drawer) {
       drawer.insertBefore(returnBar, drawer.firstChild);
     }
     returnBar.style.display = '';
@@ -127,11 +172,43 @@ export function syncNativeDrawerTakeover() {
     returnBar.style.display = 'none';
   }
 
+  // 确保切回原生界面后，独立入口与原生面板轻量增强立即可见
+  renderEnhancerBarFn?.();
+  syncNativeTweakerDrawerVisibility();
   return false;
+}
+
+function syncNativeTweakerDrawerVisibility() {
+  if (typeof document === 'undefined') return;
+  const drawerEl = document.getElementById('phub-native-tweaker-drawer');
+  if (!drawerEl) {
+    if (getSettings().ui.showTweakerDrawer) {
+      mountNativeInlineTweakerDrawer((tab, subTab) =>
+        openPersonaHubModal(tab, subTab, { forceModal: true })
+      );
+    }
+    return;
+  }
+  drawerEl.style.display = getSettings().ui.showTweakerDrawer ? '' : 'none';
+}
+
+function resetNativeAvatarFilterEffects() {
+  if (typeof document === 'undefined') return;
+  const avatarBlock = document.getElementById('user_avatar_block');
+  if (!avatarBlock) return;
+  avatarBlock.classList.remove('phub-native-compact');
+  avatarBlock.querySelectorAll('.avatar-container').forEach((card) => {
+    card.style.display = '';
+    card.querySelector('.phub-native-card-tags')?.remove();
+  });
 }
 
 function applyNativeAvatarFilter() {
   if (typeof document === 'undefined') return;
+  if (!getSettings().ui.enhanceNativePanel) {
+    resetNativeAvatarFilterEffects();
+    return;
+  }
   const avatarBlock = document.getElementById('user_avatar_block');
   if (!avatarBlock) return;
 
@@ -187,7 +264,7 @@ function applyNativeAvatarFilter() {
 }
 
 /**
- * 在原生「用户设定描述 / Persona Description」文字正前方插入「人设润色」快捷入口（原生界面模式下可见）
+ * 在原生「用户设定描述 / Persona Description」文字正前方插入「人设润色」独立弹窗入口（不接管原生时可见）
  */
 export function mountPersonaDescriptionRefineShortcut() {
   if (typeof document === 'undefined') return;
@@ -204,7 +281,7 @@ export function mountPersonaDescriptionRefineShortcut() {
   btn.type = 'button';
   btn.id = 'phub-quick-refine-entry';
   btn.className = 'menu_button phub-quick-refine-btn';
-  btn.title = '一键打开 AI 人设深度润色与对比';
+  btn.title = '一键打开 AI 人设深度润色与对比（独立窗口）';
   const syncQuickBtnLabel = () => {
     const running = isAnyBackgroundTaskRunning();
     btn.innerHTML = `<span class="fa-solid ${running ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}"></span><span>${running ? '后台生成中' : '人设润色'}</span>`;
@@ -216,7 +293,7 @@ export function mountPersonaDescriptionRefineShortcut() {
   btn.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    openPersonaHubModal('weaver', 'refine');
+    openPersonaHubModal('weaver', 'refine', { forceModal: true });
   });
 
   const searchScope = descTextarea?.parentElement || hostRoot;
@@ -268,7 +345,7 @@ export function mountPersonaDescriptionRefineShortcut() {
 }
 
 /**
- * 在原生 #persona_description 输入框正上方挂载「角色关联专属覆盖版本」实时状态条（原生界面模式下可见）
+ * 在原生 #persona_description 输入框正上方挂载「角色关联专属覆盖版本」实时状态条（不接管原生时可见）
  */
 export function mountNativeVariantStatusBanner() {
   if (typeof document === 'undefined') return;
@@ -381,7 +458,7 @@ export function mountNativeVariantStatusBanner() {
     });
 
     banner.querySelector('[data-vact="open-variants"]')?.addEventListener('click', () => {
-      openPersonaHubModal('personas', `variants:${vState.personaKey}`);
+      openPersonaHubModal('personas', `variants:${vState.personaKey}`, { forceModal: true });
     });
   }
 
@@ -392,9 +469,13 @@ export function mountNativeVariantStatusBanner() {
   }
 }
 
+/**
+ * 不接管原生面板时，在原生用户面板顶部挂载独立入口工具条：
+ * - 开启 enhanceNativePanel 时：显示快速检索框 + 紧凑切换 + 「AI 生成」 + 「人设管家」独立弹窗入口 + 标签筛选
+ * - 关闭 enhanceNativePanel 时：仅保留干净轻量的「人设管家」与「AI 生成」独立弹窗按钮，零改动原生头像列表
+ */
 export function mountNativePersonaPanelEnhancer() {
   if (typeof document === 'undefined') return;
-  if (!getSettings().ui.enhanceNativePanel) return;
 
   const avatarBlock = document.getElementById('user_avatar_block');
   if (!avatarBlock || document.getElementById('phub-native-enhancer-bar')) return;
@@ -404,35 +485,54 @@ export function mountNativePersonaPanelEnhancer() {
   bar.className = 'phub-native-bar';
 
   function renderBar() {
-    const tags = getAllPersonaTags();
+    const curSettings = getSettings();
+    const enhanceOn = Boolean(curSettings.ui.enhanceNativePanel);
+    const tags = enhanceOn ? getAllPersonaTags() : [];
     const running = isAnyBackgroundTaskRunning();
-    bar.innerHTML = `
-      <div class="phub-native-bar-top">
-        <input type="search" class="text_pole phub-native-search" placeholder="快速检索 User 人设 / 标签..." value="${escapeHtml(nativeSearchText)}" />
-        <button type="button" class="menu_button phub-native-btn" data-act="toggle-compact" title="切换原生列表紧凑/默认视图">
-          <span class="fa-solid ${nativeCompactMode ? 'fa-grip' : 'fa-list'}"></span>
-        </button>
-        <button type="button" class="menu_button phub-native-btn" data-act="open-weaver" title="AI 生成与润色人设">
-          <span class="fa-solid ${running ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}"></span> AI 生成
-        </button>
-        <button type="button" class="menu_button phub-native-btn phub-native-primary" data-act="open-hub" title="打开人设管家并恢复上次页签与状态">
-          <span class="fa-solid fa-id-card-clip"></span> ${running ? '人设管家 (生成中)' : '人设管家'}
-        </button>
-      </div>
-      ${
-        tags.length > 0
-          ? `<div class="phub-native-tags">
-              <button type="button" class="phub-filter-chip ${nativeFilterTag === 'all' ? 'active' : ''}" data-ntag="all">全部</button>
-              ${tags
-                .map(
-                  (t) =>
-                    `<button type="button" class="phub-filter-chip ${nativeFilterTag === t ? 'active' : ''}" data-ntag="${escapeHtml(t)}">${escapeHtml(t)}</button>`
-                )
-                .join('')}
-            </div>`
-          : ''
-      }
-    `;
+
+    if (!enhanceOn) {
+      bar.innerHTML = `
+        <div class="phub-native-bar-top" style="justify-content:space-between;">
+          <span class="phub-muted" style="font-size:0.8rem;">User人设管家（独立窗口模式）</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="menu_button phub-native-btn" data-act="open-weaver" title="打开独立窗口：AI 生成与润色人设">
+              <span class="fa-solid ${running ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}"></span> AI 生成
+            </button>
+            <button type="button" class="menu_button phub-native-btn phub-native-primary" data-act="open-hub" title="打开 User人设管家独立工作台弹窗">
+              <span class="fa-solid fa-id-card-clip"></span> ${running ? '人设管家 (生成中)' : '人设管家'}
+            </button>
+          </div>
+        </div>
+      `;
+    } else {
+      bar.innerHTML = `
+        <div class="phub-native-bar-top">
+          <input type="search" class="text_pole phub-native-search" placeholder="快速检索 User 人设 / 标签..." value="${escapeHtml(nativeSearchText)}" />
+          <button type="button" class="menu_button phub-native-btn" data-act="toggle-compact" title="切换原生列表紧凑/默认视图">
+            <span class="fa-solid ${nativeCompactMode ? 'fa-grip' : 'fa-list'}"></span>
+          </button>
+          <button type="button" class="menu_button phub-native-btn" data-act="open-weaver" title="打开独立窗口：AI 生成与润色人设">
+            <span class="fa-solid ${running ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}"></span> AI 生成
+          </button>
+          <button type="button" class="menu_button phub-native-btn phub-native-primary" data-act="open-hub" title="打开 User人设管家独立工作台弹窗">
+            <span class="fa-solid fa-id-card-clip"></span> ${running ? '人设管家 (生成中)' : '人设管家'}
+          </button>
+        </div>
+        ${
+          tags.length > 0
+            ? `<div class="phub-native-tags">
+                <button type="button" class="phub-filter-chip ${nativeFilterTag === 'all' ? 'active' : ''}" data-ntag="all">全部</button>
+                ${tags
+                  .map(
+                    (t) =>
+                      `<button type="button" class="phub-filter-chip ${nativeFilterTag === t ? 'active' : ''}" data-ntag="${escapeHtml(t)}">${escapeHtml(t)}</button>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
+      `;
+    }
 
     const input = bar.querySelector('.phub-native-search');
     input?.addEventListener('input', (e) => {
@@ -447,11 +547,11 @@ export function mountNativePersonaPanelEnhancer() {
     });
 
     bar.querySelector('[data-act="open-weaver"]')?.addEventListener('click', () => {
-      openPersonaHubModal('weaver');
+      openPersonaHubModal('weaver', '', { forceModal: true });
     });
 
     bar.querySelector('[data-act="open-hub"]')?.addEventListener('click', () => {
-      openPersonaHubModal();
+      openPersonaHubModal('', '', { forceModal: true });
     });
 
     bar.querySelectorAll('[data-ntag]').forEach((chip) => {
@@ -463,20 +563,38 @@ export function mountNativePersonaPanelEnhancer() {
     });
   }
 
-  avatarBlock.insertAdjacentElement('beforebegin', bar);
-  renderBar();
-  applyNativeAvatarFilter();
-
-  window.addEventListener(PHUB_STATE_CHANGED_EVENT, () => {
+  renderEnhancerBarFn = () => {
     renderBar();
     applyNativeAvatarFilter();
+  };
+
+  avatarBlock.insertAdjacentElement('beforebegin', bar);
+  renderEnhancerBarFn();
+
+  window.addEventListener(PHUB_STATE_CHANGED_EVENT, (ev) => {
+    const reason = ev?.detail?.reason;
+    // 若用户正在原生搜索框里打字，避免因其他状态事件重绘冲掉光标
+    if (
+      document.activeElement &&
+      bar.contains(document.activeElement) &&
+      document.activeElement.tagName === 'INPUT' &&
+      reason !== 'ui-enhance-native'
+    ) {
+      applyNativeAvatarFilter();
+      return;
+    }
+    renderBar();
+    applyNativeAvatarFilter();
+    if (reason === 'ui-show-drawer') {
+      syncNativeTweakerDrawerVisibility();
+    }
   });
 }
 
 export function mountExtensionsMenuTrigger() {
   if (typeof document === 'undefined') return;
 
-  // 1. 聊天输入框左侧魔棒扩展菜单 (#extensionsMenu)
+  // 1. 聊天输入框左侧魔棒扩展菜单 (#extensionsMenu) — 始终作为独立弹窗入口
   const extMenu = document.getElementById('extensionsMenu');
   if (extMenu && !document.getElementById('phub-wand-menu-item')) {
     const item = document.createElement('div');
@@ -487,11 +605,11 @@ export function mountExtensionsMenuTrigger() {
       <div class="fa-solid fa-id-card-clip extensionsMenuExtensionButton"></div>
       <span>User人设管家</span>
     `;
-    item.addEventListener('click', () => openPersonaHubModal());
+    item.addEventListener('click', () => openPersonaHubModal('', '', { forceModal: true }));
     extMenu.appendChild(item);
   }
 
-  // 2. 顶部扩展设置面板 (#extensions_settings)
+  // 2. 顶部扩展设置面板 (#extensions_settings) — 提供「是否接管原生界面」直接开关 + 独立窗口入口
   const extSettings = document.getElementById('extensions_settings');
   if (extSettings && !document.getElementById('phub-ext-settings-card')) {
     const card = document.createElement('div');
@@ -504,7 +622,10 @@ export function mountExtensionsMenuTrigger() {
       </div>
       <div class="inline-drawer-content">
         <div class="phub-drawer-inner">
-          <div class="phub-muted">无损接管用户设定面板（支持列表/头像双布局、三大原生锁定、单人设多版本角色专属覆盖、AI 人设生成润色与 0 刷新无损设定微调）。</div>
+          <label class="checkbox_label" style="display:flex;align-items:flex-start;gap:8px;margin:4px 0 6px;cursor:pointer;line-height:1.45;">
+            <input type="checkbox" id="phub-ext-takeover-toggle" ${getSettings().ui.takeoverNativePanel ? 'checked' : ''} style="margin-top:3px;" />
+            <span><strong>接管酒馆原生「用户设定」界面</strong><br/><small style="opacity:0.75;">开启后点击顶部「用户设定」直接显示双栏/手机自适应工作台；关闭时保持原生界面不变，沿用独立入口弹窗。</small></span>
+          </label>
           <div class="phub-drawer-actions">
             <button type="button" class="menu_button phub-native-btn" data-open="personas">人设库与主控</button>
             <button type="button" class="menu_button phub-native-btn" data-open="weaver">AI 生成润色</button>
@@ -514,9 +635,39 @@ export function mountExtensionsMenuTrigger() {
         </div>
       </div>
     `;
+
+    const takeoverCheckbox = card.querySelector('#phub-ext-takeover-toggle');
+    takeoverCheckbox?.addEventListener('change', (e) => {
+      const checked = Boolean(e.target.checked);
+      const cur = getSettings();
+      cur.ui.takeoverNativePanel = checked;
+      setTemporaryNativeFallback(false);
+      saveSettings('ui-takeover-native');
+      window.dispatchEvent(
+        new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'takeover-toggled' } })
+      );
+      notify(
+        'success',
+        checked
+          ? '已开启接管酒馆原生「用户设定」界面'
+          : '已关闭原生接管：原生人设面板已恢复原样，将沿用独立窗口入口'
+      );
+    });
+
+    window.addEventListener(PHUB_STATE_CHANGED_EVENT, (ev) => {
+      if (
+        ev?.detail?.reason === 'takeover-toggled' ||
+        ev?.detail?.reason === 'ui-takeover-native' ||
+        ev?.detail?.reason === 'full-backup-restored'
+      ) {
+        const chk = card.querySelector('#phub-ext-takeover-toggle');
+        if (chk) chk.checked = Boolean(getSettings().ui.takeoverNativePanel);
+      }
+    });
+
     card.querySelectorAll('[data-open]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        openPersonaHubModal(btn.getAttribute('data-open') || 'personas');
+        openPersonaHubModal(btn.getAttribute('data-open') || 'personas', '', { forceModal: true });
       });
     });
     extSettings.appendChild(card);
@@ -546,6 +697,7 @@ function bindNativeAvatarListObserver() {
     avatarRefreshTimer = setTimeout(() => {
       bumpAvatarThumbnailCache();
       refreshInlinePersonaHubWorkspace();
+      applyNativeAvatarFilter();
     }, 120);
   });
 
@@ -554,6 +706,42 @@ function bindNativeAvatarListObserver() {
     subtree: true,
     attributes: true,
     attributeFilter: ['class', 'src', 'data-avatar-id'],
+  });
+}
+
+function bindNativeDrawerOpenObserver() {
+  if (
+    drawerClassObserverBound ||
+    typeof document === 'undefined' ||
+    typeof MutationObserver === 'undefined'
+  ) {
+    return;
+  }
+  const drawer = document.getElementById('PersonaManagement');
+  if (!drawer) return;
+
+  drawerClassObserverBound = true;
+  lastDrawerOpenState = !drawer.classList.contains('closedDrawer');
+
+  const classObserver = new MutationObserver(() => {
+    const isOpenNow = !drawer.classList.contains('closedDrawer');
+    if (isOpenNow === lastDrawerOpenState) return;
+    lastDrawerOpenState = isOpenNow;
+
+    if (isOpenNow) {
+      // 用户点击酒馆顶部图标展开 #PersonaManagement 时，立即同步接管/原生状态并刷新主题与快照
+      syncNativeDrawerTakeover();
+      if (getSettings().ui.takeoverNativePanel && !isTemporaryNativeFallback()) {
+        refreshInlinePersonaHubWorkspace();
+      } else {
+        renderEnhancerBarFn?.();
+      }
+    }
+  });
+
+  classObserver.observe(drawer, {
+    attributes: true,
+    attributeFilter: ['class'],
   });
 }
 
@@ -570,29 +758,50 @@ function bindPersonaPanelObserver() {
 
   window.addEventListener(PHUB_STATE_CHANGED_EVENT, (ev) => {
     const reason = ev?.detail?.reason;
-    if (reason === 'takeover-toggled' || reason === 'ensure-takeover-mounted') {
+    if (
+      reason === 'takeover-toggled' ||
+      reason === 'ui-takeover-native' ||
+      reason === 'ensure-takeover-mounted' ||
+      reason === 'full-backup-restored'
+    ) {
       syncNativeDrawerTakeover();
     }
   });
 
   const observer = new MutationObserver(() => {
+    const drawer = document.getElementById('PersonaManagement');
     const settings = getSettings();
     if (
+      drawer &&
       settings.ui.takeoverNativePanel &&
-      !isTemporaryNativeFallback() &&
-      !document.getElementById('phub-native-takeover-root')
+      !isTemporaryNativeFallback()
     ) {
-      clearTimeout(remountTimer);
-      remountTimer = setTimeout(() => {
-        syncNativeDrawerTakeover();
-        bindNativeAvatarListObserver();
-      }, 100);
-      return;
+      const rootEl = document.getElementById('phub-native-takeover-root');
+      if (!rootEl || rootEl.parentElement !== drawer) {
+        clearTimeout(remountTimer);
+        remountTimer = setTimeout(() => {
+          syncNativeDrawerTakeover();
+          bindNativeAvatarListObserver();
+        }, 80);
+        return;
+      }
+      // 若酒馆动态追加了新的直接子节点，补打隐藏标记
+      const hasUnhiddenNativeChild = Array.from(drawer.children).some(
+        (ch) =>
+          ch instanceof HTMLElement &&
+          ch.id !== 'phub-native-takeover-root' &&
+          ch.id !== 'phub-return-takeover-bar' &&
+          ch.getAttribute('data-phub-hidden-native') !== '1'
+      );
+      if (hasUnhiddenNativeChild) {
+        setNativeDrawerChildrenHidden(drawer, true);
+      }
     }
 
     if (
       document.getElementById('phub-quick-refine-entry') &&
-      document.getElementById('phub-native-variant-banner')
+      document.getElementById('phub-native-variant-banner') &&
+      document.getElementById('phub-native-enhancer-bar')
     ) {
       return;
     }
@@ -601,7 +810,7 @@ function bindPersonaPanelObserver() {
       mountPersonaDescriptionRefineShortcut();
       mountNativeVariantStatusBanner();
       mountNativePersonaPanelEnhancer();
-      mountNativeInlineTweakerDrawer((tab, subTab) => openPersonaHubModal(tab, subTab));
+      syncNativeTweakerDrawerVisibility();
       bindNativeAvatarListObserver();
     }, 120);
   });
@@ -610,11 +819,12 @@ function bindPersonaPanelObserver() {
 
 export function mountAllUiAnchors() {
   mountExtensionsMenuTrigger();
-  syncNativeDrawerTakeover();
   mountPersonaDescriptionRefineShortcut();
   mountNativeVariantStatusBanner();
   mountNativePersonaPanelEnhancer();
-  mountNativeInlineTweakerDrawer((tab, subTab) => openPersonaHubModal(tab, subTab));
+  syncNativeTweakerDrawerVisibility();
+  syncNativeDrawerTakeover();
   bindNativeAvatarListObserver();
+  bindNativeDrawerOpenObserver();
   bindPersonaPanelObserver();
 }

@@ -673,8 +673,14 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
               <button type="button" class="phub-btn phub-btn-xs" data-action="native-restore" title="导入恢复酒馆原生人设备份">
                 <span class="fa-solid fa-upload"></span><span class="phub-hide-xs"> 恢复</span>
               </button>
-              <button type="button" class="phub-btn phub-btn-xs" data-action="switch-to-native-ui" title="临时切回酒馆原生用户设定面板">
+              <button type="button" class="phub-btn phub-btn-xs" data-action="popout-standalone-modal" title="以独立悬浮窗口打开人设管家">
+                <span class="phub-hide-xs">独立窗口</span><span class="fa-solid fa-up-right-from-square"></span>
+              </button>
+              <button type="button" class="phub-btn phub-btn-xs" data-action="switch-to-native-ui" title="临时切回查看酒馆原生用户设定面板">
                 原生界面
+              </button>
+              <button type="button" class="phub-btn phub-btn-xs" data-action="disable-native-takeover" title="关闭接管原生面板，恢复酒馆原样并沿用单独入口打开人设管家">
+                关闭接管
               </button>
             </div>
           </header>
@@ -727,9 +733,28 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
       }
     });
 
+    hostEl.querySelector('[data-action="popout-standalone-modal"]')?.addEventListener('click', () => {
+      syncDomInputsBeforeUnmount();
+      openPersonaHubModal(state.tab, '', { forceModal: true });
+    });
+
     hostEl.querySelector('[data-action="switch-to-native-ui"]')?.addEventListener('click', () => {
       syncDomInputsBeforeUnmount();
       setTemporaryNativeFallback(true);
+    });
+
+    hostEl.querySelector('[data-action="disable-native-takeover"]')?.addEventListener('click', () => {
+      syncDomInputsBeforeUnmount();
+      curSettings.ui.takeoverNativePanel = false;
+      state.temporaryNativeFallback = false;
+      saveSettings('ui-takeover-native');
+      window.dispatchEvent(
+        new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'takeover-toggled' } })
+      );
+      notify(
+        'info',
+        '已关闭接管原生面板：酒馆原生界面已恢复，后续可通过面板内「人设管家」按钮或左下角魔棒菜单单独打开'
+      );
     });
 
     hostEl.querySelectorAll('[data-tab]').forEach((btn) => {
@@ -782,8 +807,8 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
   function handleExternalStateChange(e) {
     if (destroyed || !hostEl.isConnected) return;
     const reason = e?.detail?.reason;
-    if (reason === 'shared-channels-sync' && state.tab === 'settings') {
-      render();
+    if ((reason === 'shared-channels-sync' || reason === 'takeover-toggled') && state.tab === 'settings') {
+      if (mode === 'modal') render();
     } else if (reason === 'chat-changed' || reason === 'variant-avatar-switched') {
       state.boundWorldBooks = getContextBoundWorldBooks();
       const { activeSwipeIndex } = getCharacterGreetingsList();
@@ -1688,7 +1713,7 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
         <div class="phub-form-grid">
           <label class="phub-checkbox-inline" style="font-weight:600;">
             <input type="checkbox" id="phub-ui-takeover-native" ${curSettings.ui.takeoverNativePanel ? 'checked' : ''} />
-            <span>完整接管酒馆原生「用户设定」抽屉界面（电脑双栏主控 + 360px 手机端自适应，推荐）</span>
+            <span>接管酒馆原生「用户设定」界面（可选项：关闭后保持酒馆原生面板不变，沿用独立入口弹窗打开人设管家）</span>
           </label>
           <div class="phub-field-row">
             <div class="phub-field">
@@ -1753,11 +1778,18 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
     });
 
     bodyEl.querySelector('#phub-ui-takeover-native')?.addEventListener('change', (e) => {
-      curSettings.ui.takeoverNativePanel = e.target.checked;
+      const enabled = Boolean(e.target.checked);
+      curSettings.ui.takeoverNativePanel = enabled;
       state.temporaryNativeFallback = false;
       saveSettings('ui-takeover-native');
       window.dispatchEvent(
         new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'takeover-toggled' } })
+      );
+      notify(
+        'success',
+        enabled
+          ? '已开启原生面板接管：点击酒馆顶部「用户设定」图标将直接显示本工作台'
+          : '已关闭原生面板接管：酒馆原生用户设定已恢复原样，将沿用单独入口打开本弹窗'
       );
       if (mode === 'modal') {
         render();
@@ -2086,47 +2118,22 @@ export function unmountInlinePersonaHubWorkspace() {
 
 /**
  * 打开 Persona Hub 工作台：
- * - 若启用了「完整接管酒馆原生用户设定抽屉」，自动展开酒馆原生 `#PersonaManagement` 抽屉并定位到目标分页；
- * - 若未启用接管或处于临时「原生界面」模式，则打开独立防误关弹窗。
+ * - 若未开启原生接管、处于临时原生界面、点击了单独入口（forceModal=true）或原生抽屉当前未展开，均以独立防误关弹窗打开；
+ * - 仅当原生接管抽屉已处于当前可见状态且未指定 forceModal 时，直接在已展开的内嵌工作台中切换分页。
  */
-export function openPersonaHubModal(initialTab = '', subOption = '') {
+export function openPersonaHubModal(initialTab = '', subOption = '', options = {}) {
   if (typeof document === 'undefined') return;
   applyNavigationIntent(initialTab, subOption);
 
   const settings = getSettings();
-  const nativeDrawer = document.getElementById('PersonaManagement');
-  const useInlineTakeover =
+  const forceModal = Boolean(options?.forceModal);
+  const canReuseOpenInline =
+    !forceModal &&
     settings.ui.takeoverNativePanel &&
     !hubSession.temporaryNativeFallback &&
-    Boolean(nativeDrawer);
+    isInlineWorkspaceVisible();
 
-  if (useInlineTakeover && nativeDrawer) {
-    // 若同时开着旧独立弹窗则先卸载
-    if (activeModalHooks) {
-      activeModalHooks.unmount();
-      activeModalHooks = null;
-    }
-    if (activeModalEl) {
-      activeModalEl.remove();
-      activeModalEl = null;
-    }
-
-    // 若酒馆顶部 #PersonaManagement 抽屉当前处于关闭状态，模拟点击抽屉开关将其优雅展开
-    if (nativeDrawer.classList.contains('closedDrawer')) {
-      const drawerToggle =
-        document.querySelector('#persona-management-button .drawer-icon') ||
-        document.querySelector('#persona-management-button .drawer-toggle');
-      if (drawerToggle instanceof HTMLElement) {
-        drawerToggle.click();
-      } else {
-        nativeDrawer.classList.remove('closedDrawer');
-        nativeDrawer.classList.add('openDrawer');
-      }
-    }
-
-    window.dispatchEvent(
-      new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'ensure-takeover-mounted' } })
-    );
+  if (canReuseOpenInline) {
     if (hubSession.tab === 'weaver') {
       activeInlineHooks?.onRefreshWorldBooks?.();
     }
@@ -2134,7 +2141,7 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
     return;
   }
 
-  // 独立弹窗兜底模式（点击外部遮罩绝不关闭，仅点右上角 × 关闭）
+  // 独立防误关弹窗模式（点击外部遮罩绝不关闭，仅点右上角 × 关闭）
   if (activeModalHooks) {
     activeModalHooks.unmount();
     activeModalHooks = null;
