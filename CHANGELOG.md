@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.9] - 2026-12-26
+
+### 优化与加固
+* **将「为所有消息设置用户名（同步用户名）」提升至主控台顶部操作栏与手机底部抽屉（`src/manager/personas-tab.js`、`src/core/tavern-adapter.js`、`src/styles/base.css`）**：
+  * 将原本折叠隐藏在底部「原生进阶」抽屉内的酒馆原生功能 **「点击为所有消息设置用户名（`#sync_name_button`）」** 直接提至右栏主控台顶部快捷操作栏（`重命名` 旁新增 **`同步用户名`** 按钮，带原生同款 `fa-arrows-rotate` 图标与悬浮提示），并在 360px 手机端底部操作抽屉同步补齐 **`同步消息用户名`** 按钮，无需展开进阶折叠区即可一键直达。
+  * 加固 `triggerNativeSyncNameToChat` 宿主适配链路：依次支持触发原生 `#sync_name_button`、`personas.js` 的 `syncUserNameToPersona()`、`/persona-sync` 斜杠指令以及聊天历史消息数组直接同步四级兜底；同时优化独立悬浮弹窗层级（`z-index: 9500`），确保在独立弹窗模式下点击同步用户名、换头像裁切或关联世界书时，酒馆原生确认弹窗绝不会被遮挡。
+
 ## [0.1.8] - 2026-12-26
 
 ### 新增与修复

@@ -1318,7 +1318,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 
 /* 全视口沉浸式人设描述放大编辑器弹窗 */
 .phub-desc-zoom-overlay {
-  z-index: 32800;
+  z-index: 9600;
 }
 
 .phub-desc-zoom-dialog {

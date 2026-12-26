@@ -501,8 +501,8 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
               </div>
             </div>
             <div class="phub-toolbar-group">
-              <button type="button" class="phub-btn phub-btn-xs" data-act="sync-name-chat" title="将当前人设名字同步写入当前对话的所有历史用户消息">
-                <span class="fa-solid fa-rotate"></span> 同步名字到本对话
+              <button type="button" class="phub-btn phub-btn-xs" data-act="sync-name-chat" title="点击为所有消息设置用户名（将当前聊天中所有用户消息同步为此人设名称与头像）">
+                <span class="fa-solid fa-arrows-rotate"></span> 为所有消息设置用户名
               </button>
             </div>
           </div>
@@ -575,21 +575,24 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
           </div>
         </div>
 
-        <!-- 快捷动作条：重命名 / 备注与标签 / 复制 / AI 润色 / 删除 -->
+        <!-- 快捷动作条：重命名 / 同步用户名（为所有消息设置用户名） / 备注与标签 / 复制 / AI 润色 / 删除 -->
         <div class="phub-a-crud-strip">
-          <button type="button" class="phub-btn phub-btn-xs" data-act="open-rename">
+          <button type="button" class="phub-btn phub-btn-xs" data-act="open-rename" title="修改此人设的显示名称">
             <span class="fa-solid fa-pen"></span> 重命名
           </button>
-          <button type="button" class="phub-btn phub-btn-xs ${state.editingMetaAvatarId === activeItem.avatarId ? 'phub-btn-active' : ''}" data-act="open-meta-edit">
+          <button type="button" class="phub-btn phub-btn-xs" data-act="sync-name-chat" title="点击为所有消息设置用户名（将当前聊天所有已发送的用户消息同步为此人设名称与头像）">
+            <span class="fa-solid fa-arrows-rotate"></span> 同步用户名
+          </button>
+          <button type="button" class="phub-btn phub-btn-xs ${state.editingMetaAvatarId === activeItem.avatarId ? 'phub-btn-active' : ''}" data-act="open-meta-edit" title="添加或修改简短备注与自定义分组标签">
             <span class="fa-solid fa-tag"></span> 备注与标签
           </button>
-          <button type="button" class="phub-btn phub-btn-xs" data-act="duplicate-persona">
+          <button type="button" class="phub-btn phub-btn-xs" data-act="duplicate-persona" title="复制此人设（含原头像克隆）">
             <span class="fa-solid fa-clone"></span> 复制
           </button>
-          <button type="button" class="phub-btn phub-btn-xs" data-act="send-current-to-weaver">
+          <button type="button" class="phub-btn phub-btn-xs" data-act="send-current-to-weaver" title="送入 AI 生成与润色页">
             <span class="fa-solid fa-wand-magic-sparkles"></span> AI 润色
           </button>
-          <button type="button" class="phub-btn phub-btn-xs phub-danger-hover" data-act="ask-delete-persona" style="margin-left:auto;">
+          <button type="button" class="phub-btn phub-btn-xs phub-danger-hover" data-act="ask-delete-persona" style="margin-left:auto;" title="彻底删除此人设">
             <span class="fa-solid fa-trash-can"></span> 删除
           </button>
         </div>
@@ -714,13 +717,16 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
             <button type="button" class="phub-m-sheet-btn ${sheetTarget.isDefault ? 'is-on' : ''}" data-act="sheet-lock" data-scope="default" data-id="${escapeHtml(sheetTarget.avatarId)}">
               ${sheetTarget.isDefault ? '取消全局默认' : '设为全局默认'}
             </button>
+            <button type="button" class="phub-m-sheet-btn" data-act="sheet-sync-name" data-id="${escapeHtml(sheetTarget.avatarId)}">
+              同步消息用户名
+            </button>
             <button type="button" class="phub-m-sheet-btn" data-act="sheet-duplicate" data-id="${escapeHtml(sheetTarget.avatarId)}">
               复制此人设
             </button>
             <button type="button" class="phub-m-sheet-btn" data-act="sheet-variants" data-id="${escapeHtml(sheetTarget.avatarId)}">
               专属版本 (${sheetTarget.vState.variants.length})
             </button>
-            <button type="button" class="phub-m-sheet-btn is-danger" data-act="sheet-delete" data-id="${escapeHtml(sheetTarget.avatarId)}">
+            <button type="button" class="phub-m-sheet-btn is-danger" data-act="sheet-delete" data-id="${escapeHtml(sheetTarget.avatarId)}" style="grid-column: 1 / -1;">
               删除人设
             </button>
           </div>
@@ -1866,6 +1872,15 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
         } catch (err) {
           notify('warning', err instanceof Error ? err.message : String(err));
         }
+        return;
+      }
+
+      if (act === 'sheet-sync-name') {
+        const id = el.getAttribute('data-id') || '';
+        state.mobileSheetAvatarId = '';
+        rerender();
+        const ok = await triggerNativeSyncNameToChat(id);
+        if (!ok) notify('warning', '当前环境未检测到可同步的对话或酒馆同步用户名按钮');
         return;
       }
 

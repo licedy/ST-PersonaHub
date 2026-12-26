@@ -1,7 +1,7 @@
 {
   "display_name": "Persona Hub (User人设管家)",
   "name": "st-persona-hub",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "author": "Personal Edition",
   "description": "User 界面增强、AI 人设生成润色（支持柏宝箱共享渠道）与 0 刷新角色/聊天级无损设定微调",
   "js": "index.js",

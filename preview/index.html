@@ -1245,10 +1245,10 @@
     <div class="scheme-brief">
       <div class="scheme-brief-main">
         <div class="scheme-brief-title">
-          方案 A 正式实装版 (<span id="plugin-version">v0.1.8</span>) · 人设编辑区一键放大全屏编辑 / 拖拽拉高 + 默认 User 头像标志性黄边
+          方案 A 正式实装版 (<span id="plugin-version">v0.1.9</span>) · 顶部主操作栏直达「同步用户名（为所有消息设置用户名）」+ 编辑区放大编辑 + 默认头像黄边
         </div>
         <div class="scheme-brief-desc">
-          人设设定编辑区新增「放大编辑」全屏宽敞编辑视窗（实时双向同步）并支持右下角自由拖拽拉高；全局默认 User 头像（如「希露」或点击「设为默认」切换）在列表、头像模式、主控台与手机抽屉均醒目显示酒馆标志性金黄色边框。
+          将酒馆原生「点击为所有消息设置用户名（#sync_name_button）」直接提至主控台顶部操作栏（重命名旁「同步用户名」）与手机底部抽屉，一键将当前对话所有已发用户消息的发送者同步为此人设；支持全屏放大编辑与默认头像金黄边框。
         </div>
       </div>
       <div class="entry-sim-bar">
@@ -1460,7 +1460,8 @@
       nativeFallbackPreview: false,
       mobileSheetPersonaId: null,
       simAlert: null,
-      zoomDescOpen: false
+      zoomDescOpen: false,
+      chatHistoryUserName: '袖白雪'
     };
 
     function esc(s) {
@@ -1806,8 +1807,9 @@
           </div>
 
           <div class="crud-strip">
-            <button type="button" class="ph-ghost-btn" data-act="open-rename">重命名</button>
-            <button type="button" class="ph-ghost-btn" data-act="open-meta">备注与标签</button>
+            <button type="button" class="ph-ghost-btn" data-act="open-rename" title="修改此人设的显示名称">重命名</button>
+            <button type="button" class="ph-ghost-btn" data-act="sync-chat-username" title="点击为所有消息设置用户名（将当前聊天所有已发送的用户消息同步为此人设名称与头像）">↻ 同步用户名</button>
+            <button type="button" class="ph-ghost-btn" data-act="open-meta" title="添加或修改简短备注与分组标签">备注与标签</button>
             <button type="button" class="ph-ghost-btn" data-act="duplicate-persona">复制</button>
             <button type="button" class="ph-ghost-btn" data-act="go-weaver">AI 润色</button>
             <button type="button" class="ph-ghost-btn is-danger" style="margin-left:auto;" data-act="ask-delete">删除</button>
@@ -2075,9 +2077,10 @@
                 <button type="button" class="sheet-act" data-sheet-lock="chat" data-id="${esc(sheetP.id)}">${sheetP.chatLocked ? '解除聊天锁定' : '锁定当前聊天'}</button>
                 <button type="button" class="sheet-act" data-sheet-lock="char" data-id="${esc(sheetP.id)}">${sheetP.boundChar === state.currentChar ? '解除角色锁定' : '锁定当前角色'}</button>
                 <button type="button" class="sheet-act" data-sheet-lock="default" data-id="${esc(sheetP.id)}">${sheetP.isDefault ? '取消全局默认' : '设为全局默认'}</button>
+                <button type="button" class="sheet-act" data-sheet-sync="${esc(sheetP.id)}">同步消息用户名</button>
                 <button type="button" class="sheet-act" data-sheet-dup="${esc(sheetP.id)}">复制此人设</button>
                 <button type="button" class="sheet-act" data-sheet-var="${esc(sheetP.id)}">专属版本 (${sheetP.variants.length})</button>
-                <button type="button" class="sheet-act is-danger" data-sheet-del="${esc(sheetP.id)}">删除人设</button>
+                <button type="button" class="sheet-act is-danger" style="grid-column: 1 / -1;" data-sheet-del="${esc(sheetP.id)}">删除人设</button>
               </div>
               <button type="button" class="sheet-act" style="width:100%;" data-act="close-sheet">关闭</button>
             </div>
@@ -2134,7 +2137,7 @@
             <strong style="color:var(--ink-1);">${esc(state.currentChar)}：</strong>梅雨天巷口的水汽漫进卡座，他把温好的玻璃杯推到你手边，目光落在你袖口上。
           </div>
           <div class="st-chat-msg">
-            <strong style="color:var(--accent-ink);">${esc(activeP.name)}：</strong>（顶栏下拉面板与顶栏左右边缘 100% 严丝合缝对齐，并保持自然的半屏下拉高度比例，下方聊天区域清晰可见）
+            <strong style="color:var(--accent-ink);">${esc(state.chatHistoryUserName)}：</strong>（聊天历史中的用户消息发送者：切换其他人设后点击主控台「↻ 同步用户名」即可一键将所有历史消息归属同步为新人设名字）
           </div>
         </div>
 
@@ -2334,6 +2337,23 @@
         return;
       }
 
+      const sheetSync = e.target.closest('[data-sheet-sync]');
+      if (sheetSync) {
+        const src = PERSONAS.find((x) => x.id === sheetSync.getAttribute('data-sheet-sync'));
+        if (src) {
+          state.selectedId = src.id;
+          state.chatHistoryUserName = src.name;
+          state.simAlert = {
+            type: 'toast',
+            title: '已为所有消息设置用户名',
+            body: `已调用酒馆原生同步功能，将当前聊天所有已发送的用户消息归属设为「${src.name}」`
+          };
+        }
+        state.mobileSheetPersonaId = null;
+        renderAll();
+        return;
+      }
+
       const sheetDup = e.target.closest('[data-sheet-dup]');
       if (sheetDup) {
         const src = PERSONAS.find((x) => x.id === sheetDup.getAttribute('data-sheet-dup'));
@@ -2447,6 +2467,13 @@
         } else if (act === 'save-rename') {
           if (state.renameDraft.trim()) p.name = state.renameDraft.trim();
           state.renaming = false;
+        } else if (act === 'sync-chat-username') {
+          state.chatHistoryUserName = p.name;
+          state.simAlert = {
+            type: 'toast',
+            title: '已为所有消息设置用户名',
+            body: `已触发酒馆原生 #sync_name_button，将本对话所有用户消息的发送者名称与头像同步为「${p.name}」`
+          };
         } else if (act === 'open-meta') {
           state.editingMeta = !state.editingMeta;
           state.noteDraft = p.note || '';

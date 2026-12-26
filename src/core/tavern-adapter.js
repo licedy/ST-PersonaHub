@@ -917,7 +917,8 @@ export async function triggerNativeAvatarChange(avatarId = '') {
 }
 
 /**
- * 调用酒馆原生「将当前人设名字同步刷新到当前对话历史消息」
+ * 调用酒馆原生「点击为所有消息设置用户名（将当前人设名字同步刷新到当前对话所有用户消息）」
+ * 优先触发原生 #sync_name_button / syncUserNameToPersona（保留酒馆原生确认弹窗与消息头像同步），并提供斜杠命令与聊天数组兜底。
  */
 export async function triggerNativeSyncNameToChat(avatarId = '') {
   if (typeof document === 'undefined') return false;
@@ -927,11 +928,51 @@ export async function triggerNativeSyncNameToChat(avatarId = '') {
     await selectNativePersona(target);
     await new Promise((r) => setTimeout(r, 60));
   }
+
   const btn = document.getElementById('sync_name_button');
   if (btn) {
     btn.click();
     return true;
   }
+
+  const personasMod = await loadNativePersonasModule();
+  if (typeof personasMod?.syncUserNameToPersona === 'function') {
+    await personasMod.syncUserNameToPersona();
+    return true;
+  }
+
+  const ctx = getSTContext();
+  if (typeof ctx?.executeSlashCommandsWithOptions === 'function') {
+    await ctx.executeSlashCommandsWithOptions('/persona-sync');
+    return true;
+  }
+  if (typeof ctx?.executeSlashCommands === 'function') {
+    await ctx.executeSlashCommands('/persona-sync');
+    return true;
+  }
+
+  if (Array.isArray(ctx?.chat) && ctx.chat.length > 0) {
+    const fresh = getNativePersonasSnapshot();
+    const targetItem = fresh.items.find((x) => x.avatarId === (target || fresh.activeAvatar));
+    const nextName = targetItem?.name || fresh.activeName || ctx.name1 || 'User';
+    let updated = 0;
+    for (const msg of ctx.chat) {
+      if (msg && msg.is_user && !msg.is_system) {
+        msg.name = nextName;
+        if (targetItem?.thumbnailUrl) {
+          msg.force_avatar = targetItem.thumbnailUrl;
+        }
+        updated += 1;
+      }
+    }
+    document.querySelectorAll('#chat .mes[is_user="true"] .name_text').forEach((el) => {
+      el.textContent = nextName;
+    });
+    await (ctx.saveChatConditional?.() || ctx.saveChat?.() || Promise.resolve());
+    notify('success', `已将本对话 ${updated} 条用户消息的用户名设为「${nextName}」`);
+    return true;
+  }
+
   return false;
 }
 
