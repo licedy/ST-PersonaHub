@@ -28,6 +28,10 @@ import {
   computeLineDiff,
 } from './patch-engine.js';
 import { generateWorldviewPatchesWithAi } from '../weaver/generator.js';
+import {
+  resolvePersonaVariantState,
+  shouldSkipCharPatchesDueToVariant,
+} from '../manager/persona-variants.js';
 
 export function escapeHtml(str) {
   return String(str ?? '')
@@ -304,7 +308,18 @@ export function mountTweakerWorkbench(container, initialSubTab = '') {
       `
       : '';
 
+    const variantState = resolvePersonaVariantState();
+    const skipNoticeHtml =
+      level === 'character' &&
+      variantState.mode === 'variant' &&
+      variantState.activeVariant?.skipCharPatches !== false
+        ? `<div class="phub-info-banner" style="margin-bottom:8px;">
+            <div>当前角色正在生效专属覆盖人设版「<strong>${escapeHtml(variantState.activeVariant.name)}</strong>」，已自动跳过下方的角色级旧补丁以防冲突（聊天级补丁仍可叠加；如需同时生效可在人设库版本管理中关闭跳过开关）。</div>
+          </div>`
+        : '';
+
     return `
+      ${skipNoticeHtml}
       <p class="phub-hint-line">${hintText}</p>
       <div class="phub-patch-list">${listHtml}</div>
       <div class="phub-action-bar">
@@ -547,8 +562,9 @@ export function mountTweakerWorkbench(container, initialSubTab = '') {
     }
     const expanded = expandMacros(rawPersona);
     const chatId = getCurrentChatId();
+    const skipCharPatches = shouldSkipCharPatchesDueToVariant();
     const patched = charName
-      ? computePatchedPersona(expanded, charName, chatId, settings.tweaker)
+      ? computePatchedPersona(expanded, charName, chatId, settings.tweaker, { skipCharPatches })
       : expanded;
 
     const chunks = computeLineDiff(expanded, patched);

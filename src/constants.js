@@ -1,7 +1,7 @@
 export const PLUGIN_ID = 'st_persona_hub';
 export const PLUGIN_FOLDER_NAME = 'st-persona-hub';
 export const PLUGIN_DISPLAY_NAME = 'Persona Hub (User人设管家)';
-export const PLUGIN_VERSION = '0.1.2';
+export const PLUGIN_VERSION = '0.1.3';
 
 // 柏宝箱 (ST-BaiBai-Tools) / 柏宝书 (ST-BaiBai-Book) 共享副 API 渠道协议常量
 export const BAIBAI_SHARED_CHANNELS_KEY = 'baibai_api_channels';
@@ -12,9 +12,9 @@ export const BAIBAI_SHARED_SCHEMA_VERSION = 1;
 // 插件内部响应式状态通知事件（用于 0 刷新切换角色/聊天时同步所有面板与角标）
 export const PHUB_STATE_CHANGED_EVENT = 'st-persona-hub:state-changed';
 
-export const DEFAULT_USER_YAML_TEMPLATE = `char_name:
-  Chinese name: 
-  Nickname: 
+export const DEFAULT_USER_YAML_TEMPLATE = `User_info:
+  name: 
+  nickname: 
   age: 
   gender: 
   height: 
@@ -103,11 +103,10 @@ export const DEFAULT_GENERATION_SYSTEM_PROMPT = `[TASK: SIMULATION_ENTITY_PROFIL
 第二优先级（结构基石）：严格以 <target_schema> 内置 YAML 模板为结构基础！
 - 除非用户在第一优先级要求中明确指定增删某个特定字段，否则输出的所有键名（Key）、层级缩进、先后顺序与列表语法必须 100% 与 <target_schema> 一字不差（严格区分大小写、空格与下划线）！
 - 【绝对禁止自作主张改键名或加小标题】：
-  1. 必须保持 \`Chinese name:\`（严禁改成 \`Chinese_name:\`）；
+  1. 顶层根键与表头必须严格保持 \`User_info:\`、\`name:\`、\`nickname:\`（严禁改成 \`char_name:\`、\`Chinese name:\`、\`Chinese_name:\`、\`Nickname:\` 等其他键名）；
   2. \`background_story\` 下必须严格保持 \`童年(0-12岁):\`、\`少年(13-18岁):\`、\`青年(19-35岁):\`、\`中年(35-至今):\`、\`现状:\` 这 5 个固定键名！**严禁拆分年龄段**（如把 13-18 拆成 13-16 和 17-19），**严禁编造任何小标题**（如 \`少年与成名\`、\`反叛与争议\` 等）！所有对应年龄段的经历统一写进对应固定键下；
   3. 必须保持 \`lifestyle_behaviors:\`、\`work_behaviors:\`、\`emotional_behaviors:\`（严禁合并或改名为 \`lifestyle_and_habits\`、\`relationships_and_attitude\` 等模板外键名）；
   4. 必须完整保留并填写 \`attire\`（4种子键）、\`personality\`（\`core_traits\` / \`romantic_traits\`，格式如 \`- 特质词: "具体表现"\`）、\`goals\`、\`weakness\`、\`likes\`、\`dislikes\`、\`skills\`（\`- 工作: ["",""]\` / \`- 生活: ["",""]\` / \`- 爱好: ["",""]\`）以及 \`NSFW_information\` 直至最后一个字段 \`Limits:\`！
-  5. 顶层根键 \`char_name:\` 可保留原名或替换为该 User 的名字，但其下全部子键必须 100% 严格锁定。
 - 【完整性与未达年龄段规则】：从第一个字段到最后一个字段（如 \`Limits:\`）必须完整输出，严禁半途截断、严禁填 \`未知 / 暂无 / TBD / null\`。仅当角色当前年龄确实尚未到达某一年龄段（如 20 岁角色的 \`中年(35-至今):\`）时，保留该键名并填写 \`"尚未发生（角色现年20岁，未达此阶段）"\`。
 
 第三优先级（世界观锚点）：自然融合已勾选的剧情参考源（角色卡 / 开场白 / 世界书 / 聊天记录）
@@ -131,7 +130,7 @@ export const DEFAULT_REFINE_SYSTEM_PROMPT = `[TASK: SIMULATION_ENTITY_PROFILE_EN
 第二优先级（结构基石）：
 - 当开启「以 <target_schema> 内置 YAML 模板为基础」时（默认模式）：
   1. 输出的所有键名（Key）、层级缩进、年龄分段与列表格式必须 100% 严格锁定为 <target_schema>（除非用户明确要求增删特定字段）！
-  2. **严禁自作主张改键名、拆年龄段或编造小标题**：例如必须严格使用 \`Chinese name:\`、\`童年(0-12岁):\`、\`少年(13-18岁):\`、\`青年(19-35岁):\`、\`中年(35-至今):\`、\`现状:\`（严禁拆出 \`少年与成名\`、\`反叛与争议\` 等任何小标题！若原稿有旧小标题，必须将其内容无损归并进对应的标准年龄段键下），必须严格使用 \`lifestyle_behaviors:\`、\`work_behaviors:\`、\`emotional_behaviors:\`、\`skills:\`、\`NSFW_information:\` 直至最后的 \`Limits:\`（严禁自造 \`lifestyle_and_habits\` 等键名，严禁半途结束）！
+  2. **严禁自作主张改键名、拆年龄段或编造小标题**：例如必须严格使用 \`User_info:\`、\`name:\`、\`nickname:\`（若原稿为旧表头如 \`char_name\` / \`Chinese name\` / \`Nickname\`，请将其值无损迁移归入 \`User_info\` 下的 \`name\` / \`nickname\`）、\`童年(0-12岁):\`、\`少年(13-18岁):\`、\`青年(19-35岁):\`、\`中年(35-至今):\`、\`现状:\`（严禁拆出 \`少年与成名\`、\`反叛与争议\` 等任何小标题！若原稿有旧小标题，必须将其内容无损归并进对应的标准年龄段键下），必须严格使用 \`lifestyle_behaviors:\`、\`work_behaviors:\`、\`emotional_behaviors:\`、\`skills:\`、\`NSFW_information:\` 直至最后的 \`Limits:\`（严禁自造 \`lifestyle_and_habits\` 等键名，严禁半途结束）！
   3. 角色当前年龄尚未到达的阶段（如 20 岁角色的 \`中年(35-至今):\`），保留键名并填 \`"尚未发生（角色现年X岁，未达此阶段）"\`。
 - 当用户关闭模板对齐（仅原格式自由润色）时：保持原稿自身排版结构，按用户要求润色扩写。
 
@@ -150,7 +149,7 @@ export const DEFAULT_FOLLOWUP_SYSTEM_PROMPT = `[TASK: SIMULATION_ENTITY_PROFILE_
 2. **保护已满意成果 + 严守 <target_schema> 模板结构**：
    - 对于【当前人设结果】中未被本次追加要求波及、且已经填写完整的字段，**保持既有优质内容稳定不变**，不要无故推翻重写。
    - 若【当前人设结果】中存在此前遗漏、截断或键名偏离 <target_schema> 的字段，除非用户明确禁止补全，否则顺手按 <target_schema> 补齐并修正键名。
-   - 严格保持 <target_schema> 的全部标准键名（如 \`Chinese name:\`、\`少年(13-18岁):\`、\`lifestyle_behaviors:\`、\`skills:\`、\`NSFW_information:\` 直至 \`Limits:\`），严禁改键名、严禁拆年龄段或编造小标题、严禁半途截断或省略未改动段落（必须输出修改后的**完整全文**）！
+   - 严格保持 <target_schema> 的全部标准键名（如 \`User_info:\`、\`name:\`、\`nickname:\`、\`少年(13-18岁):\`、\`lifestyle_behaviors:\`、\`skills:\`、\`NSFW_information:\` 直至 \`Limits:\`），严禁改键名、严禁拆年龄段或编造小标题、严禁半途截断或省略未改动段落（必须输出修改后的**完整全文**）！
 3. 直接输出完整的纯 YAML/设定正文，严禁包裹 \`\`\`yaml 代码块围栏，严禁输出任何解释说明。`;
 
 export const DEFAULT_PATCH_GEN_SYSTEM_PROMPT = `你是一位专精于跨世界观角色适配的设定补丁策划师。

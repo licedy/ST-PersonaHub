@@ -18,6 +18,10 @@ import {
 } from '../core/tavern-adapter.js';
 import { getSettings } from '../core/storage.js';
 import { computePatchedPersona } from './patch-engine.js';
+import {
+  syncPersonaVariantsWithContext,
+  shouldSkipCharPatchesDueToVariant,
+} from '../manager/persona-variants.js';
 
 let hooksInitialized = false;
 let lastPatchedTurnStamp = 0;
@@ -48,6 +52,9 @@ function replaceInMessagesArray(messages, originalExpanded, patchedText) {
 }
 
 function computeCurrentPatchPair() {
+  // 生成前静默确保当前激活人设的专属覆盖版或通用原版已准确就位
+  syncPersonaVariantsWithContext('silent');
+
   const settings = getSettings();
   if (!settings.tweaker?.enabled) return null;
 
@@ -55,8 +62,10 @@ function computeCurrentPatchPair() {
   if (!charName) return null;
   const chatId = getCurrentChatId();
   const chatKey = chatId ? `${charName}::${chatId}` : '';
+  const skipCharPatches = shouldSkipCharPatchesDueToVariant();
 
-  const hasCharPatches = Boolean(settings.tweaker.characters?.[charName]?.patches?.length);
+  const hasCharPatches =
+    !skipCharPatches && Boolean(settings.tweaker.characters?.[charName]?.patches?.length);
   const hasChatPatches = Boolean(chatKey && settings.tweaker.chats?.[chatKey]?.patches?.length);
   if (!hasCharPatches && !hasChatPatches) return null;
 
@@ -66,7 +75,9 @@ function computeCurrentPatchPair() {
   const expandedOriginal = expandMacros(rawPersona);
   if (!expandedOriginal) return null;
 
-  const patched = computePatchedPersona(expandedOriginal, charName, chatId, settings.tweaker);
+  const patched = computePatchedPersona(expandedOriginal, charName, chatId, settings.tweaker, {
+    skipCharPatches,
+  });
   if (patched === expandedOriginal) return null;
 
   return { expandedOriginal, patched, charName, chatId };
@@ -127,9 +138,12 @@ export function initTweakerHooks() {
 
   hooksInitialized = true;
 
-  // 0 刷新监听聊天切换与设置变更
+  // 0 刷新监听聊天/角色切换与设置变更：先完成专属人设版本自动替换/还原，再刷新所有 UI 状态
   if (et.CHAT_CHANGED) {
-    es.on(et.CHAT_CHANGED, () => emitContextRefresh('chat-changed'));
+    es.on(et.CHAT_CHANGED, () => {
+      syncPersonaVariantsWithContext('chat-changed');
+      emitContextRefresh('chat-changed');
+    });
   }
   if (et.SETTINGS_UPDATED) {
     es.on(et.SETTINGS_UPDATED, () => emitContextRefresh('st-settings-updated'));
@@ -144,6 +158,9 @@ export function initTweakerHooks() {
 
   // 若宿主同时提供全局 eventOn (兼容部分改版客户端事件总线)，仅用于补齐未知事件，绝不触发 reload
   if (!et.CHAT_CHANGED && typeof globalThis.eventOn === 'function' && globalThis.tavern_events?.CHAT_CHANGED) {
-    globalThis.eventOn(globalThis.tavern_events.CHAT_CHANGED, () => emitContextRefresh('chat-changed'));
+    globalThis.eventOn(globalThis.tavern_events.CHAT_CHANGED, () => {
+      syncPersonaVariantsWithContext('chat-changed');
+      emitContextRefresh('chat-changed');
+    });
   }
 }

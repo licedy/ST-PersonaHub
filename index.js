@@ -10,6 +10,7 @@ import { initSharedChannelsSync } from './src/core/shared-channels.js';
 import { initTweakerHooks } from './src/tweaker/prompt-hook.js';
 import { mountAllUiAnchors } from './src/manager/persona-panel.js';
 import { openPersonaHubModal } from './src/manager/manager-modal.js';
+import { initNativePersonaVariantWatchers } from './src/manager/persona-variants.js';
 
 async function bootstrapPersonaHub() {
   const ctx = await waitForSTContext();
@@ -19,6 +20,7 @@ async function bootstrapPersonaHub() {
   }
 
   initStorage();
+  initNativePersonaVariantWatchers();
   initSharedChannelsSync();
   initTweakerHooks();
   mountAllUiAnchors();

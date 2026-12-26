@@ -134,6 +134,26 @@ export function getCurrentCharacterCardSummary() {
 }
 
 /**
+ * 获取酒馆当前全部角色卡名称列表（供专属人设版本勾选关联角色，当前打开角色自动排在首位）
+ */
+export function listAllCharacterNames() {
+  const ctx = getSTContext();
+  const names = new Set();
+  const current = getCurrentCharacterName();
+  if (current) {
+    names.add(current);
+  }
+  if (Array.isArray(ctx?.characters)) {
+    for (const ch of ctx.characters) {
+      const n = typeof ch?.name === 'string' ? ch.name.trim() : '';
+      if (n) names.add(n);
+    }
+  }
+  const rest = [...names].filter((n) => n !== current).sort((a, b) => a.localeCompare(b, 'zh-CN'));
+  return current ? [current, ...rest] : rest;
+}
+
+/**
  * 获取当前角色卡的完整设定文本（用于生成/润色时作为参考源）
  */
 export function getFullCharacterInfoText() {

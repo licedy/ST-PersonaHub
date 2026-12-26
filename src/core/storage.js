@@ -74,6 +74,40 @@ function normalizeBindingRecord(rawRecord) {
   return out;
 }
 
+export function normalizePersonaVariant(raw) {
+  const v = raw && typeof raw === 'object' ? raw : {};
+  const boundCharacters = Array.isArray(v.boundCharacters)
+    ? [...new Set(v.boundCharacters.map((c) => String(c || '').trim()).filter(Boolean))]
+    : [];
+  return {
+    id: typeof v.id === 'string' && v.id ? v.id : generateUuid(),
+    name: typeof v.name === 'string' && v.name.trim() ? v.name.trim() : '角色专属版本',
+    description: typeof v.description === 'string' ? v.description : '',
+    enabled: v.enabled !== false,
+    boundCharacters,
+    skipCharPatches: v.skipCharPatches !== false,
+    updatedAt: typeof v.updatedAt === 'number' && Number.isFinite(v.updatedAt) ? v.updatedAt : Date.now(),
+  };
+}
+
+function normalizeVariantChatOverrides(rawMap) {
+  const out = {};
+  if (!rawMap || typeof rawMap !== 'object') return out;
+  for (const [chatKey, perAvatar] of Object.entries(rawMap)) {
+    if (!chatKey || !perAvatar || typeof perAvatar !== 'object') continue;
+    const cleanSub = {};
+    for (const [avatarKey, val] of Object.entries(perAvatar)) {
+      if (avatarKey && typeof val === 'string' && val.trim()) {
+        cleanSub[avatarKey] = val.trim();
+      }
+    }
+    if (Object.keys(cleanSub).length > 0) {
+      out[chatKey] = cleanSub;
+    }
+  }
+  return out;
+}
+
 export function createDefaultSettings() {
   return {
     schemaVersion: 1,
@@ -106,6 +140,7 @@ export function createDefaultSettings() {
       showTweakerDrawer: true,
     },
     personaMeta: {},
+    variantChatOverrides: {},
     weaver: {
       template: DEFAULT_USER_YAML_TEMPLATE,
       lastMode: 'generate',
@@ -133,10 +168,23 @@ export function createDefaultSettings() {
   };
 }
 
-function isLegacyV010DefaultTemplate(tpl) {
+function isLegacyDefaultTemplate(tpl) {
   if (typeof tpl !== 'string') return false;
   const trimmed = tpl.trim();
-  return trimmed.startsWith('基本信息:') && trimmed.includes('发型与眸色:') && trimmed.includes('行为小习惯:');
+  if (
+    trimmed.startsWith('基本信息:') &&
+    trimmed.includes('发型与眸色:') &&
+    trimmed.includes('行为小习惯:')
+  ) {
+    return true;
+  }
+  // 将未手动增删结构的 v0.1.1 / v0.1.2 旧表头（char_name / Chinese name / Nickname）平滑升级为新版 User_info 表头
+  const stripLineEnds = (s) => s.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').trim();
+  const oldV012 = stripLineEnds(DEFAULT_USER_YAML_TEMPLATE).replace(
+    /^User_info:\n  name:\n  nickname:/,
+    'char_name:\n  Chinese name:\n  Nickname:'
+  );
+  return stripLineEnds(trimmed) === oldV012;
 }
 
 export function normalizeSettings(raw) {
@@ -163,9 +211,18 @@ export function normalizeSettings(raw) {
           : [],
         note: typeof meta.note === 'string' ? meta.note : '',
         pinned: meta.pinned === true,
+        baseDescription:
+          typeof meta.baseDescription === 'string' ? meta.baseDescription : null,
+        appliedVariantId:
+          typeof meta.appliedVariantId === 'string' ? meta.appliedVariantId : '',
+        variants: Array.isArray(meta.variants)
+          ? meta.variants.map(normalizePersonaVariant)
+          : [],
       };
     }
   }
+
+  const variantChatOverrides = normalizeVariantChatOverrides(s.variantChatOverrides);
 
   const drafts = Array.isArray(weaverRaw.drafts)
     ? weaverRaw.drafts
@@ -188,7 +245,7 @@ export function normalizeSettings(raw) {
   const resolvedTemplate =
     typeof weaverRaw.template === 'string' &&
     weaverRaw.template.trim() &&
-    !isLegacyV010DefaultTemplate(weaverRaw.template)
+    !isLegacyDefaultTemplate(weaverRaw.template)
       ? weaverRaw.template
       : DEFAULT_USER_YAML_TEMPLATE;
 
@@ -245,6 +302,7 @@ export function normalizeSettings(raw) {
       showTweakerDrawer: uiRaw.showTweakerDrawer !== false,
     },
     personaMeta,
+    variantChatOverrides,
     weaver: {
       template: resolvedTemplate,
       lastMode: weaverRaw.lastMode === 'refine' ? 'refine' : 'generate',
@@ -317,16 +375,29 @@ export function saveSettings(reason = 'update') {
 }
 
 export function getPersonaMeta(avatarId) {
-  if (!avatarId) return { tags: [], note: '', pinned: false };
-  if (!cachedSettings.personaMeta[avatarId]) {
-    cachedSettings.personaMeta[avatarId] = { tags: [], note: '', pinned: false };
+  const key = avatarId || '__default_persona__';
+  if (!cachedSettings.personaMeta[key]) {
+    cachedSettings.personaMeta[key] = {
+      tags: [],
+      note: '',
+      pinned: false,
+      baseDescription: null,
+      appliedVariantId: '',
+      variants: [],
+    };
   }
-  return cachedSettings.personaMeta[avatarId];
+  const meta = cachedSettings.personaMeta[key];
+  if (!Array.isArray(meta.variants)) meta.variants = [];
+  if (typeof meta.appliedVariantId !== 'string') meta.appliedVariantId = '';
+  if (meta.baseDescription !== null && typeof meta.baseDescription !== 'string') {
+    meta.baseDescription = null;
+  }
+  return meta;
 }
 
 export function setPersonaMeta(avatarId, partial) {
-  if (!avatarId) return;
-  const meta = getPersonaMeta(avatarId);
+  const key = avatarId || '__default_persona__';
+  const meta = getPersonaMeta(key);
   if (Array.isArray(partial.tags)) {
     meta.tags = [...new Set(partial.tags.map((t) => String(t).trim()).filter(Boolean))];
   }
@@ -335,6 +406,15 @@ export function setPersonaMeta(avatarId, partial) {
   }
   if (typeof partial.pinned === 'boolean') {
     meta.pinned = partial.pinned;
+  }
+  if (partial.baseDescription === null || typeof partial.baseDescription === 'string') {
+    meta.baseDescription = partial.baseDescription;
+  }
+  if (typeof partial.appliedVariantId === 'string') {
+    meta.appliedVariantId = partial.appliedVariantId;
+  }
+  if (Array.isArray(partial.variants)) {
+    meta.variants = partial.variants.map(normalizePersonaVariant);
   }
   saveSettings('persona-meta');
 }

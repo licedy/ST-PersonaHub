@@ -1,8 +1,9 @@
 /**
  * 原生 User Persona 面板 UI 增强与快捷入口挂载
  * 1. 在「用户设定描述」标题文字正前方注入「人设润色」一键直达按钮
- * 2. 在原生 #user_avatar_block 上方注入轻量搜索、标签筛选、紧凑/卡片视图切换与工作台入口栏
- * 3. 在聊天输入框左侧扩展魔棒菜单 (#extensionsMenu) 与扩展设置面板 (#extensions_settings) 注入快捷入口
+ * 2. 在 #persona_description 正上方挂载「当前角色专属覆盖版 / 默认通用原版」实时状态胶囊条（支持 0 刷新一键暂停回原版、启用覆盖、存为当前角色专属版）
+ * 3. 在原生 #user_avatar_block 上方注入轻量搜索、标签筛选、紧凑/卡片视图切换与工作台入口栏
+ * 4. 在聊天输入框左侧扩展魔棒菜单 (#extensionsMenu) 与扩展设置面板 (#extensions_settings) 注入快捷入口
  */
 
 import {
@@ -16,9 +17,21 @@ import {
   getAllPersonaTags,
 } from '../core/storage.js';
 import {
+  getCurrentCharacterName,
+  getNativePersonasSnapshot,
+  notify,
+} from '../core/tavern-adapter.js';
+import {
   openPersonaHubModal,
   isAnyBackgroundTaskRunning,
 } from './manager-modal.js';
+import {
+  resolvePersonaVariantState,
+  togglePersonaVariantEnabled,
+  setChatVariantOverride,
+  saveForCurrentCharacterVariant,
+  CHAT_OVERRIDE_FORCE_BASE,
+} from './persona-variants.js';
 import { mountNativeInlineTweakerDrawer, escapeHtml } from '../tweaker/tweaker-ui.js';
 
 let nativeFilterTag = 'all';
@@ -34,24 +47,39 @@ function applyNativeAvatarFilter() {
 
   avatarBlock.classList.toggle('phub-native-compact', nativeCompactMode);
 
+  const curChar = getCurrentCharacterName();
   const q = nativeSearchText.trim().toLowerCase();
   const cards = avatarBlock.querySelectorAll('.avatar-container');
   cards.forEach((card) => {
     const avatarId = card.getAttribute('data-avatar-id') || '';
     const meta = getPersonaMeta(avatarId);
     const textContent = (card.textContent || '').toLowerCase();
+    const variantsCount = Array.isArray(meta.variants) ? meta.variants.length : 0;
+    const hasActiveCharBound =
+      curChar &&
+      variantsCount > 0 &&
+      meta.variants.some((v) => v.enabled && v.boundCharacters.includes(curChar));
 
     let tagHolder = card.querySelector('.phub-native-card-tags');
-    if (meta.tags.length > 0 || meta.pinned) {
+    if (meta.tags.length > 0 || meta.pinned || variantsCount > 0) {
       if (!tagHolder) {
         tagHolder = document.createElement('div');
         tagHolder.className = 'phub-native-card-tags';
         card.appendChild(tagHolder);
       }
-      tagHolder.innerHTML = `${meta.pinned ? '<span class="phub-mini-badge phub-badge-pin">置顶</span>' : ''}${meta.tags
+      const pinHtml = meta.pinned
+        ? '<span class="phub-mini-badge phub-badge-pin">置顶</span>'
+        : '';
+      const varHtml = hasActiveCharBound
+        ? '<span class="phub-mini-badge phub-badge-variant-on">当前角色专属</span>'
+        : variantsCount > 0
+          ? `<span class="phub-mini-badge">专属版 ${variantsCount}</span>`
+          : '';
+      const tagsHtml = meta.tags
         .slice(0, 3)
         .map((t) => `<span class="phub-tag-chip">${escapeHtml(t)}</span>`)
-        .join('')}`;
+        .join('');
+      tagHolder.innerHTML = `${pinHtml}${varHtml}${tagsHtml}`;
     } else if (tagHolder) {
       tagHolder.remove();
     }
@@ -110,7 +138,13 @@ export function mountPersonaDescriptionRefineShortcut() {
       const val = (node.nodeValue || '').trim();
       if (val.includes('用户设定描述') || val === 'Persona Description') {
         const parentEl = node.parentElement;
-        if (parentEl && (parentEl.tagName === 'SPAN' || parentEl.tagName === 'LABEL' || parentEl.tagName === 'B' || parentEl.tagName === 'STRONG')) {
+        if (
+          parentEl &&
+          (parentEl.tagName === 'SPAN' ||
+            parentEl.tagName === 'LABEL' ||
+            parentEl.tagName === 'B' ||
+            parentEl.tagName === 'STRONG')
+        ) {
           parentEl.insertAdjacentElement('beforebegin', btn);
         } else if (node.parentNode) {
           node.parentNode.insertBefore(btn, node);
@@ -122,8 +156,9 @@ export function mountPersonaDescriptionRefineShortcut() {
 
   // 2. 查找标准 data-i18n 或 label[for="persona_description"]
   const i18nEl =
-    hostRoot?.querySelector('[data-i18n="Persona Description"], label[for="persona_description"]') ||
-    null;
+    hostRoot?.querySelector(
+      '[data-i18n="Persona Description"], label[for="persona_description"]'
+    ) || null;
   if (i18nEl) {
     if (i18nEl.tagName === 'SPAN') {
       i18nEl.insertAdjacentElement('beforebegin', btn);
@@ -143,6 +178,131 @@ export function mountPersonaDescriptionRefineShortcut() {
   // 4. 兜底插在 #persona_description 上方
   if (descTextarea) {
     descTextarea.insertAdjacentElement('beforebegin', btn);
+  }
+}
+
+/**
+ * 在原生 #persona_description 输入框正上方挂载「角色关联专属覆盖版本」实时状态与快捷切换条
+ */
+export function mountNativeVariantStatusBanner() {
+  if (typeof document === 'undefined') return;
+  const descTextarea = document.getElementById('persona_description');
+  if (!descTextarea) return;
+
+  let banner = document.getElementById('phub-native-variant-banner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'phub-native-variant-banner';
+    banner.className = 'phub-native-variant-banner';
+    descTextarea.insertAdjacentElement('beforebegin', banner);
+  }
+
+  function refreshBanner() {
+    if (!banner.isConnected) return;
+    const snap = getNativePersonasSnapshot();
+    const vState = resolvePersonaVariantState(snap.activeAvatar, snap);
+    const totalVars = vState.variants.length;
+
+    if (vState.mode === 'variant' && vState.activeVariant) {
+      banner.classList.add('is-override');
+      const sourceNote =
+        vState.reason === 'chat-pinned'
+          ? '当前聊天临时指定'
+          : `已关联角色「${vState.charName}」，切至未关联角色自动恢复通用原版`;
+      banner.innerHTML = `
+        <div class="phub-native-variant-info">
+          <span class="fa-solid fa-masks-theater"></span>
+          <span>专属覆盖生效中：<strong>${escapeHtml(vState.activeVariant.name)}</strong></span>
+          <span style="opacity:0.75;">（${escapeHtml(sourceNote)}）</span>
+        </div>
+        <div class="phub-native-variant-actions">
+          <button type="button" class="menu_button phub-native-mini-btn" data-vact="pause-override" title="暂停此专属版并立即恢复显示默认通用原版">
+            <span class="fa-solid fa-rotate-left"></span> 切回原版
+          </button>
+          <button type="button" class="menu_button phub-native-mini-btn" data-vact="open-variants">
+            <span class="fa-solid fa-layer-group"></span> 管理版本 (${totalVars})
+          </button>
+        </div>
+      `;
+    } else {
+      banner.classList.remove('is-override');
+      let statusDesc = `当前显示：<strong>默认通用原版</strong>`;
+      let extraBtnHtml = '';
+
+      if (vState.reason === 'chat-forced-base') {
+        statusDesc += ` <span style="opacity:0.75;">（当前聊天已临时锁定使用原版）</span>`;
+        extraBtnHtml = `<button type="button" class="menu_button phub-native-mini-btn" data-vact="clear-chat-force">恢复自动关联匹配</button>`;
+      } else if (vState.pausedBoundVariant) {
+        statusDesc += ` <span style="opacity:0.78;">（当前角色有已暂停专属版「${escapeHtml(vState.pausedBoundVariant.name)}」）</span>`;
+        extraBtnHtml = `<button type="button" class="menu_button phub-native-mini-btn" data-vact="resume-paused" data-vid="${escapeHtml(vState.pausedBoundVariant.id)}"><span class="fa-solid fa-play"></span> 启用专属覆盖</button>`;
+      } else if (vState.charName) {
+        extraBtnHtml = `<button type="button" class="menu_button phub-native-mini-btn" data-vact="quick-fork-char" title="将当前人设框内容另存为当前角色的专属覆盖版（原版保留不动）"><span class="fa-solid fa-code-branch"></span> 存为「${escapeHtml(vState.charName)}」专属版</button>`;
+      }
+
+      banner.innerHTML = `
+        <div class="phub-native-variant-info">
+          <span class="fa-solid fa-shield-heart" style="opacity:0.8;"></span>
+          <span>${statusDesc}</span>
+          ${totalVars > 0 ? `<span style="opacity:0.72;">· 含 ${totalVars} 个专属版</span>` : ''}
+        </div>
+        <div class="phub-native-variant-actions">
+          ${extraBtnHtml}
+          <button type="button" class="menu_button phub-native-mini-btn" data-vact="open-variants">
+            <span class="fa-solid fa-layer-group"></span> 多版本管理${totalVars > 0 ? ` (${totalVars})` : ''}
+          </button>
+        </div>
+      `;
+    }
+
+    banner.querySelector('[data-vact="pause-override"]')?.addEventListener('click', () => {
+      if (vState.reason === 'chat-pinned') {
+        setChatVariantOverride(vState.personaKey, CHAT_OVERRIDE_FORCE_BASE);
+        notify('info', '已在此聊天临时切回默认通用原版');
+      } else if (vState.activeVariant) {
+        togglePersonaVariantEnabled(vState.personaKey, vState.activeVariant.id, false);
+        notify('info', `已暂停专属版本「${vState.activeVariant.name}」，已恢复默认通用原版`);
+      }
+    });
+
+    banner.querySelector('[data-vact="clear-chat-force"]')?.addEventListener('click', () => {
+      setChatVariantOverride(vState.personaKey, '');
+      notify('success', '已恢复按角色关联自动匹配专属版本');
+    });
+
+    banner.querySelector('[data-vact="resume-paused"]')?.addEventListener('click', (e) => {
+      const vid = e.currentTarget.getAttribute('data-vid');
+      if (vid) {
+        togglePersonaVariantEnabled(vState.personaKey, vid, true);
+        notify('success', '已启用当前角色专属覆盖版本');
+      }
+    });
+
+    banner.querySelector('[data-vact="quick-fork-char"]')?.addEventListener('click', () => {
+      const curText = document.getElementById('persona_description')?.value ?? snap.activeDescription;
+      try {
+        const res = saveForCurrentCharacterVariant({
+          description: curText,
+          charName: vState.charName,
+          avatarId: snap.activeAvatar,
+        });
+        notify(
+          'success',
+          `已创建并启用「${res.variant.name}」：现在修改人设仅对该角色生效，切到其他角色会自动恢复原版`
+        );
+      } catch (err) {
+        notify('error', err instanceof Error ? err.message : String(err));
+      }
+    });
+
+    banner.querySelector('[data-vact="open-variants"]')?.addEventListener('click', () => {
+      openPersonaHubModal('personas', `variants:${vState.personaKey}`);
+    });
+  }
+
+  refreshBanner();
+  if (!banner.dataset.listenerBound) {
+    banner.dataset.listenerBound = '1';
+    window.addEventListener(PHUB_STATE_CHANGED_EVENT, refreshBanner);
   }
 }
 
@@ -258,9 +418,9 @@ export function mountExtensionsMenuTrigger() {
       </div>
       <div class="inline-drawer-content">
         <div class="phub-drawer-inner">
-          <div class="phub-muted">集成 User 列表增强、AI 人设生成润色（支持柏宝箱共享渠道）与 0 刷新无损设定微调。</div>
+          <div class="phub-muted">集成 User 多版本角色关联专属覆盖、AI 人设生成润色（支持柏宝箱共享渠道）与 0 刷新无损设定微调。</div>
           <div class="phub-drawer-actions">
-            <button type="button" class="menu_button phub-native-btn" data-open="personas">人设库管理</button>
+            <button type="button" class="menu_button phub-native-btn" data-open="personas">人设库与专属版本</button>
             <button type="button" class="menu_button phub-native-btn" data-open="weaver">AI 生成润色</button>
             <button type="button" class="menu_button phub-native-btn" data-open="tweaker">设定微调补丁</button>
             <button type="button" class="menu_button phub-native-btn" data-open="settings">渠道与设置</button>
@@ -288,10 +448,16 @@ function bindPersonaPanelObserver() {
 
   panelObserverBound = true;
   const observer = new MutationObserver(() => {
-    if (document.getElementById('phub-quick-refine-entry')) return;
+    if (
+      document.getElementById('phub-quick-refine-entry') &&
+      document.getElementById('phub-native-variant-banner')
+    ) {
+      return;
+    }
     clearTimeout(remountTimer);
     remountTimer = setTimeout(() => {
       mountPersonaDescriptionRefineShortcut();
+      mountNativeVariantStatusBanner();
       mountNativePersonaPanelEnhancer();
       mountNativeInlineTweakerDrawer((tab, subTab) => openPersonaHubModal(tab, subTab));
     }, 120);
@@ -302,6 +468,7 @@ function bindPersonaPanelObserver() {
 export function mountAllUiAnchors() {
   mountExtensionsMenuTrigger();
   mountPersonaDescriptionRefineShortcut();
+  mountNativeVariantStatusBanner();
   mountNativePersonaPanelEnhancer();
   mountNativeInlineTweakerDrawer((tab, subTab) => openPersonaHubModal(tab, subTab));
   bindPersonaPanelObserver();

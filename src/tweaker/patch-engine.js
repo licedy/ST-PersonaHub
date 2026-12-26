@@ -100,13 +100,19 @@ export function applyPatchList(baseText, resolvedPatches) {
 /**
  * 按「角色级补丁 -> 聊天级补丁」顺序计算最终发往模型的 Persona 文本
  */
-export function computePatchedPersona(expandedBasePersona, charName, chatId, tweakerConfig) {
+export function computePatchedPersona(
+  expandedBasePersona,
+  charName,
+  chatId,
+  tweakerConfig,
+  options = {}
+) {
   if (!tweakerConfig || tweakerConfig.enabled === false) {
     return expandedBasePersona;
   }
   if (!charName) return expandedBasePersona;
 
-  const charBinding = tweakerConfig.characters?.[charName];
+  const charBinding = options.skipCharPatches ? null : tweakerConfig.characters?.[charName];
   const chatKey = chatId ? `${charName}::${chatId}` : '';
   const chatBinding = chatKey ? tweakerConfig.chats?.[chatKey] : null;
   const library = Array.isArray(tweakerConfig.library) ? tweakerConfig.library : [];

@@ -292,3 +292,130 @@
   padding-top: 4px !important;
   padding-bottom: 4px !important;
 }
+
+/* 原生 #persona_description 上方的专属覆盖状态胶囊条 */
+.phub-native-variant-banner {
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--SmartThemeBorderColor, rgba(128, 128, 128, 0.28));
+  background: color-mix(in srgb, var(--SmartThemeBlurTintColor, rgba(128, 128, 128, 0.1)) 88%, var(--SmartThemeBodyColor, #888) 4%);
+  color: var(--SmartThemeBodyColor, inherit);
+  font-size: 0.81rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.phub-native-variant-banner.is-override {
+  border-color: color-mix(in srgb, var(--SmartThemeQuoteColor, #7aa2f7) 68%, transparent);
+  background: color-mix(in srgb, var(--SmartThemeQuoteColor, #7aa2f7) 16%, var(--SmartThemeBlurTintColor, rgba(28, 30, 38, 0.85)));
+}
+
+.phub-native-variant-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  line-height: 1.4;
+}
+
+.phub-native-variant-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.phub-native-mini-btn {
+  width: auto !important;
+  min-width: unset !important;
+  padding: 2px 8px !important;
+  margin: 0 !important;
+  font-size: 0.77rem !important;
+  line-height: 1.4;
+  border-radius: 5px !important;
+  cursor: pointer;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* 工作台内专属版本管理与多角色关联选择器 */
+.phub-badge-variant-on {
+  background: rgba(122, 162, 247, 0.2);
+  border-color: var(--phub-accent);
+  color: var(--phub-accent-ink);
+}
+
+.phub-variant-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.phub-variant-card {
+  border: 1px solid var(--phub-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--phub-input-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.phub-variant-card.is-live {
+  border-color: var(--phub-accent);
+  background: color-mix(in srgb, var(--phub-accent) 10%, var(--phub-input-bg));
+}
+
+.phub-variant-card.is-paused {
+  opacity: 0.75;
+}
+
+.phub-char-picker-box {
+  border: 1px solid var(--phub-border);
+  border-radius: 7px;
+  padding: 9px 10px;
+  background: var(--phub-input-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phub-char-chips-scroll {
+  max-height: 150px;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.phub-char-pick-chip {
+  padding: 3px 9px;
+  border-radius: 5px;
+  border: 1px solid var(--phub-border);
+  background: var(--phub-surface);
+  color: var(--phub-text);
+  font-size: 0.79rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  user-select: none;
+}
+
+.phub-char-pick-chip:hover {
+  border-color: var(--phub-accent);
+}
+
+.phub-char-pick-chip.is-bound {
+  border-color: var(--phub-accent);
+  background: var(--phub-accent-bg);
+  color: var(--phub-accent-ink);
+  font-weight: 600;
+}
