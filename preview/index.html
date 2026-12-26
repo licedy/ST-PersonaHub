@@ -1,141 +1,2305 @@
-<!doctype html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Persona Hub (User人设管家)</title>
-    <meta
-      name="description"
-      content="适用于 TauriTavern / SillyTavern 的原生第三方 User 人设综合管理扩展插件：整合 User 界面增强、AI 人设生成润色（支持复用柏宝箱/柏宝书共享渠道）与角色/聊天级无损设定微调。"
-    />
-    <meta property="og:title" content="Persona Hub (User人设管家)" />
-    <meta
-      property="og:description"
-      content="适用于 TauriTavern / SillyTavern 的原生第三方 User 人设综合管理扩展插件：整合 User 界面增强、AI 人设生成润色（支持复用柏宝箱/柏宝书共享渠道）与角色/聊天级无损设定微调。"
-    />
-    <meta property="og:type" content="website" />
-    <style>
-      :root {
-        color-scheme: dark;
-        --bg: #121318;
-        --panel: #1b1d24;
-        --border: #2c303d;
-        --text: #e7eaf2;
-        --muted: #9aa1b3;
-        --accent: #7aa2f7;
-        --tag-bg: rgba(122, 162, 247, 0.14);
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        padding: 32px 18px;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
-        background: var(--bg);
-        color: var(--text);
-        line-height: 1.65;
-      }
-      .wrap {
-        max-width: 760px;
-        margin: 0 auto;
-      }
-      .card {
-        background: var(--panel);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 24px;
-        margin-bottom: 18px;
-      }
-      .header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-bottom: 10px;
-      }
-      h1 {
-        font-size: 1.4rem;
-        margin: 0;
-      }
-      h2 {
-        font-size: 1.05rem;
-        margin: 0 0 12px;
-        color: var(--accent);
-      }
-      .ver {
-        display: inline-block;
-        padding: 3px 10px;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: var(--accent);
-        background: var(--tag-bg);
-        border: 1px solid rgba(122, 162, 247, 0.32);
-        border-radius: 6px;
-      }
-      p {
-        margin: 8px 0;
-        color: var(--muted);
-        font-size: 0.94rem;
-      }
-      ul {
-        margin: 8px 0 0;
-        padding-left: 20px;
-      }
-      li {
-        margin-bottom: 6px;
-        font-size: 0.93rem;
-      }
-      code {
-        background: rgba(255, 255, 255, 0.07);
-        padding: 2px 6px;
-        border-radius: 4px;
-        font-size: 0.88em;
-      }
-      .note {
-        font-size: 0.84rem;
-        color: var(--muted);
-        border-top: 1px solid var(--border);
-        padding-top: 12px;
-        margin-top: 14px;
-      }
-    </style>
-  </head>
-  <body>
-    <main class="wrap">
-      <section class="card">
-        <div class="header">
-          <h1>Persona Hub (User人设管家)</h1>
-          <span class="ver" id="plugin-version">v0.1.3</span>
-        </div>
-        <p>
-          SillyTavern / TauriTavern 纯原生 ES Module 第三方扩展插件（免编译直出，零外网 CDN 依赖）。
-        </p>
-        <div class="note">
-          本页面仅为 AI Studio Build 独立静态发布说明页（<code>/preview/index.html</code>）。实际使用时请将本仓库推送至 GitHub，并在 TauriTavern / SillyTavern「扩展 → 安装扩展」中填入仓库 URL 安装。
-        </div>
-      </section>
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="sakura">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Persona Hub (User人设管家)</title>
+  <meta name="description" content="适用于 TauriTavern / SillyTavern 的原生第三方 User 人设综合管理扩展插件：整合 User 界面增强、AI 人设生成润色（支持复用柏宝箱/柏宝书共享渠道）与角色/聊天级无损设定微调。" />
+  <meta property="og:title" content="Persona Hub (User人设管家)" />
+  <meta property="og:description" content="适用于 TauriTavern / SillyTavern 的原生第三方 User 人设综合管理扩展插件：整合 User 界面增强、AI 人设生成润色（支持复用柏宝箱/柏宝书共享渠道）与角色/聊天级无损设定微调。" />
+  <style>
+    :root,
+    [data-theme="sakura"] {
+      --page-bg: #f3eef1;
+      --page-surface: #fbf8fa;
+      --page-border: rgba(110, 72, 90, 0.15);
+      --drawer-bg: #faf6f8;
+      --drawer-surface: #ffffff;
+      --drawer-subtle: #f3ecee;
+      --drawer-hover: #efe4e9;
+      --drawer-border: rgba(120, 78, 96, 0.15);
+      --ink-1: #2b2227;
+      --ink-2: #6e5d66;
+      --ink-3: #9a8891;
+      --accent: #c85a82;
+      --accent-ink: #a83c64;
+      --accent-soft: rgba(200, 90, 130, 0.12);
+      --accent-border: rgba(200, 90, 130, 0.36);
+      --danger: #c62828;
+      --danger-soft: rgba(198, 40, 40, 0.11);
+      --ok: #2e8555;
+      --shadow-lg: 0 18px 44px rgba(62, 34, 48, 0.11);
+      --shadow-sm: 0 4px 14px rgba(62, 34, 48, 0.06);
+    }
 
-      <section class="card">
-        <h2>核心模块概览</h2>
-        <ul>
-          <li><strong>User 界面增强与单人设多版本专属覆盖</strong>：支持分组标签、关键词搜索、大卡片/紧凑视图，以及在同一人设下保存多份「角色关联专属覆盖版本」与「默认通用原版」0 刷新自动切换。</li>
-          <li><strong>共享渠道与多通道副 API</strong>：支持跟随主 API、直接复用柏宝箱 / 柏宝书共享渠道（<code>baibai_api_channels</code>）及插件内置独立副 API。</li>
-          <li><strong>AI 生成、润色与世界书同步</strong>：结构化 YAML 模板生成、指令润色、Diff 分块对比采纳、多轮追加调整、草稿箱历史与世界书一键同步。</li>
-          <li><strong>0 刷新无损微调与 AI 补丁联动</strong>：角色级/聊天级补丁无感切换（告别整页刷新）、条目库、LCS 差异预览、根据角色世界观 AI 一键生成专属微调补丁、旧微调数据一键导入。</li>
-        </ul>
-      </section>
+    [data-theme="night"] {
+      --page-bg: #0f1219;
+      --page-surface: #171b26;
+      --page-border: rgba(148, 163, 196, 0.16);
+      --drawer-bg: #181c27;
+      --drawer-surface: #202635;
+      --drawer-subtle: #141822;
+      --drawer-hover: #283044;
+      --drawer-border: rgba(155, 170, 205, 0.16);
+      --ink-1: #eef1f8;
+      --ink-2: #a5afc4;
+      --ink-3: #727d96;
+      --accent: #7aa2f7;
+      --accent-ink: #9abaff;
+      --accent-soft: rgba(122, 162, 247, 0.15);
+      --accent-border: rgba(122, 162, 247, 0.38);
+      --danger: #ff7b7b;
+      --danger-soft: rgba(217, 56, 58, 0.18);
+      --ok: #4ade80;
+      --shadow-lg: 0 22px 50px rgba(0, 0, 0, 0.48);
+      --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
 
-      <section class="card">
-        <h2>最近更新记录</h2>
-        <ul>
-          <li><strong>v0.1.3 (2026-12-25)</strong>：新增「单人设多版本 · 角色关联专属覆盖」引擎与管理面板（保留原名字与原头像，进入已关联角色自动覆盖全部人设内容，切至未关联角色 0 刷新恢复默认通用原版，内置双保险箱防丢稿与旧角色补丁自动防冲突跳过）；移除点击弹窗外部自动关闭逻辑（仅点击右上角 × 关闭，防输入误触关窗）；追加调整区域与指令改为常驻保留（发完不自动清空）；将内置 YAML 模板表头更新为 <code>User_info / name / nickname</code> 并支持平滑升级。</li>
-          <li><strong>v0.1.2 (2026-12-22)</strong>：重构三级生成与润色优先级逻辑（用户要求最高优先 + 严格锁定内置 YAML 模板键名与分段 + 默认主动扩写丰满未提及字段）；补齐角色卡人设、全部开场白选择与世界书按条目勾选参考源；新增结果下方多轮追加调整重新生成区；实现状态持久化记忆与关闭弹窗后台继续生成；彻底修复 Diff 对比视图缩进大片空白问题并支持未改动段折叠。</li>
-          <li><strong>v0.1.1 (2026-12-21)</strong>：重构自适应酒馆美化主题引擎与不透明度兜底（修复浅色/透明美化下白底白字与透底看不清问题）；在「用户设定描述」前新增「人设润色」一键直达按钮；替换内置完整 YAML 人设模板并支持旧默认值自动迁移。</li>
-          <li><strong>v0.1.0 (2026-12-21)</strong>：完成仓库规则初始化、纯原生 ES Module 四大核心模块基线构建。</li>
-        </ul>
-      </section>
-    </main>
-  </body>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--page-bg);
+      color: var(--ink-1);
+      font-family: "Plus Jakarta Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 顶部单行三区导航契约 */
+    .workbench-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: var(--page-surface);
+      border-bottom: 1px solid var(--page-border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .wb-brand {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .wb-nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      overflow-x: auto;
+    }
+
+    .wb-nav-btn {
+      border: 0;
+      background: transparent;
+      padding: 4px 2px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-2);
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .wb-nav-btn:hover {
+      color: var(--ink-1);
+    }
+
+    .wb-nav-btn.is-active {
+      color: var(--accent-ink);
+      border-bottom-color: var(--accent);
+    }
+
+    /* 功能说明与实测条 */
+    .workbench-subbar {
+      max-width: 1460px;
+      margin: 14px auto 0;
+      padding: 0 20px;
+    }
+
+    .scheme-brief {
+      background: var(--page-surface);
+      border: 1px solid var(--page-border);
+      border-radius: 11px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .scheme-brief-main {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 260px;
+      flex: 1;
+    }
+
+    .scheme-brief-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-1);
+    }
+
+    .scheme-brief-desc {
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+
+    .entry-sim-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sim-btn {
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--drawer-border);
+      background: var(--drawer-surface);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-1);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .sim-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* 双设备同屏舞台 */
+    .stage-grid {
+      max-width: 1460px;
+      margin: 14px auto 36px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 376px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .stage-grid[data-view="desktop"] {
+      grid-template-columns: minmax(0, 1050px);
+      justify-content: center;
+    }
+
+    .stage-grid[data-view="mobile"] {
+      grid-template-columns: 376px;
+      justify-content: center;
+    }
+
+    .device-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .device-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--ink-2);
+      padding: 0 4px;
+    }
+
+    .st-shell {
+      background: var(--drawer-bg);
+      border: 1px solid var(--drawer-border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .st-shell.is-desktop {
+      min-height: 690px;
+    }
+
+    .st-shell.is-mobile {
+      width: 360px;
+      height: 720px;
+      margin: 0 auto;
+      border-radius: 22px;
+      border-width: 2px;
+    }
+
+    .st-native-topbar {
+      height: 36px;
+      background: var(--drawer-subtle);
+      border-bottom: 1px solid var(--drawer-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      font-size: 12px;
+      color: var(--ink-2);
+      flex-shrink: 0;
+    }
+
+    .st-top-icons {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .st-top-ico {
+      opacity: 0.58;
+      font-size: 12px;
+    }
+
+    .st-top-ico.is-active {
+      opacity: 1;
+      color: var(--accent-ink);
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+    }
+
+    .ph-takeover-head {
+      padding: 10px 15px 0;
+      background: var(--drawer-surface);
+      border-bottom: 1px solid var(--drawer-border);
+      flex-shrink: 0;
+    }
+
+    .is-mobile .ph-takeover-head {
+      padding: 8px 10px 0;
+    }
+
+    .ph-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 7px;
+    }
+
+    .ph-head-title {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .ph-head-meta {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--ink-2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .ph-head-tools {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .ph-ghost-btn {
+      border: 1px solid var(--drawer-border);
+      background: transparent;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .ph-ghost-btn:hover {
+      color: var(--ink-1);
+      border-color: var(--accent);
+    }
+
+    .ph-ghost-btn.is-danger:hover {
+      color: var(--danger);
+      border-color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .ph-page-tabs {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .is-mobile .ph-page-tabs {
+      gap: 0;
+      justify-content: space-between;
+    }
+
+    .ph-page-tab {
+      border: 0;
+      background: transparent;
+      padding: 7px 2px 9px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-2);
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .is-mobile .ph-page-tab {
+      padding: 8px 5px 9px;
+      min-height: 40px;
+      font-size: 12.5px;
+    }
+
+    .ph-page-tab.is-active {
+      color: var(--accent-ink);
+      border-bottom-color: var(--accent);
+    }
+
+    .ph-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .is-mobile .ph-body {
+      padding: 10px;
+    }
+
+    /* 左栏工具条 + 列表/头像分段切换器 */
+    .ph-filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .ph-search {
+      flex: 1;
+      min-width: 125px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--drawer-border);
+      background: var(--drawer-surface);
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .is-mobile .ph-search {
+      height: 38px;
+    }
+
+    .ph-search:focus {
+      border-color: var(--accent);
+    }
+
+    .view-seg {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 7px;
+      border: 1px solid var(--drawer-border);
+      background: var(--drawer-subtle);
+      flex-shrink: 0;
+    }
+
+    .view-seg-btn {
+      border: 0;
+      background: transparent;
+      padding: 4px 10px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-2);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .view-seg-btn.is-active {
+      background: var(--drawer-surface);
+      color: var(--accent-ink);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .ph-btn {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--drawer-border);
+      background: var(--drawer-surface);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .is-mobile .ph-btn {
+      min-height: 38px;
+    }
+
+    .ph-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .ph-btn-primary {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-ink);
+    }
+
+    .ph-btn-danger {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .ph-group-tabs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ph-group-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .ph-g-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--ink-2);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .ph-g-btn.is-active {
+      background: var(--drawer-surface);
+      border-color: var(--drawer-border);
+      color: var(--ink-1);
+      font-weight: 700;
+    }
+
+    /* 头像组件 */
+    .ph-ava {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      flex-shrink: 0;
+      overflow: hidden;
+      border: 1px solid var(--drawer-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--drawer-subtle);
+      position: relative;
+    }
+
+    .ph-ava.lg {
+      width: 52px;
+      height: 52px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .ava-hint {
+      position: absolute;
+      inset: auto 0 0 0;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      font-size: 10px;
+      text-align: center;
+      padding: 1px 0;
+      opacity: 0;
+      transition: opacity 0.14s ease;
+    }
+
+    .ph-ava.lg:hover .ava-hint,
+    .is-mobile .ava-hint {
+      opacity: 1;
+    }
+
+    .ph-ava svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 方案 A 双栏主工作区 */
+    .split-studio {
+      display: grid;
+      grid-template-columns: minmax(0, 1.06fr) minmax(320px, 0.94fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    /* 布局 1：列表格式 */
+    .roster-list-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .is-mobile .roster-list-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .persona-clean-card {
+      background: var(--drawer-surface);
+      border: 1px solid var(--drawer-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      min-width: 0;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .is-mobile .persona-clean-card {
+      min-height: 54px;
+    }
+
+    .persona-clean-card:hover {
+      background: var(--drawer-hover);
+    }
+
+    .persona-clean-card.is-selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .p-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .p-name-line {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .p-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--ink-1);
+    }
+
+    .p-state-text {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .p-sub {
+      font-size: 11.5px;
+      color: var(--ink-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 布局 2：纯头像模式（仅正方形头像 + 单行名字，零介绍文字） */
+    .pure-avatar-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .is-mobile .pure-avatar-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .pure-avatar-tile {
+      display: flex;
+      flex-direction: column;
+      padding: 5px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      min-width: 0;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .pure-avatar-tile:hover {
+      background: var(--drawer-surface);
+      border-color: var(--drawer-border);
+    }
+
+    .pure-avatar-tile.is-selected {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .pure-tile-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--drawer-border);
+      background: var(--drawer-subtle);
+    }
+
+    .pure-avatar-tile.is-selected .pure-tile-box {
+      border-color: var(--accent);
+    }
+
+    .pure-tile-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .pure-tile-name {
+      margin-top: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--ink-1);
+    }
+
+    .tile-more-btn {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(15, 17, 23, 0.68);
+      color: #fff;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 右栏当前人设全功能主控台 */
+    .inspector-pane {
+      background: var(--drawer-surface);
+      border: 1px solid var(--drawer-border);
+      border-radius: 10px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .insp-head {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .insp-title-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .insp-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .insp-name {
+      font-size: 15.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .insp-note {
+      font-size: 12px;
+      color: var(--ink-2);
+      margin-top: 2px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .insp-note:hover {
+      color: var(--accent-ink);
+    }
+
+    .crud-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid var(--drawer-border);
+    }
+
+    .inline-edit-box {
+      background: var(--drawer-subtle);
+      border: 1px solid var(--drawer-border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12px;
+    }
+
+    .inline-edit-box.is-danger {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .bind-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .bind-toggle {
+      min-height: 33px;
+      padding: 5px 6px;
+      border-radius: 7px;
+      border: 1px solid var(--drawer-border);
+      background: var(--drawer-subtle);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+    }
+
+    .is-mobile .bind-toggle {
+      min-height: 40px;
+    }
+
+    .bind-toggle.is-on {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-ink);
+    }
+
+    .variant-switch-bar {
+      background: var(--drawer-subtle);
+      border: 1px solid var(--drawer-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .vs-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11.5px;
+    }
+
+    .vs-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    .vs-opt {
+      min-height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--drawer-border);
+      background: var(--drawer-surface);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 7px;
+    }
+
+    .is-mobile .vs-opt {
+      min-height: 38px;
+    }
+
+    .vs-opt.is-active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+    }
+
+    .ph-desc-editor {
+      width: 100%;
+      min-height: 176px;
+      border-radius: 8px;
+      border: 1px solid var(--drawer-border);
+      background: var(--drawer-subtle);
+      padding: 9px 11px;
+      font-size: 12px;
+      line-height: 1.56;
+      resize: vertical;
+      outline: none;
+    }
+
+    .ph-desc-editor:focus {
+      border-color: var(--accent);
+    }
+
+    .adv-toggle-bar {
+      border-top: 1px solid var(--drawer-border);
+      padding-top: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .adv-toggle-btn {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      padding: 2px 0;
+      font-size: 11.5px;
+      color: var(--ink-2);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .row-more-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      border: 1px solid var(--drawer-border);
+      background: var(--drawer-subtle);
+      color: var(--ink-1);
+      font-size: 15px;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 360px 手机底部半屏操作抽屉 */
+    .mobile-sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      background: rgba(10, 10, 16, 0.48);
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .mobile-sheet {
+      width: 100%;
+      background: var(--drawer-surface);
+      border-top: 1px solid var(--drawer-border);
+      border-radius: 18px 18px 0 0;
+      padding: 10px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.24);
+    }
+
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--drawer-border);
+      margin: 0 auto 3px;
+    }
+
+    .sheet-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .sheet-act {
+      min-height: 44px;
+      border-radius: 9px;
+      border: 1px solid var(--drawer-border);
+      background: var(--drawer-subtle);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0 8px;
+      text-align: center;
+    }
+
+    .sheet-act.is-primary {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-ink);
+    }
+
+    .sheet-act.is-danger {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .sim-toast {
+      position: absolute;
+      top: 46px;
+      right: 12px;
+      z-index: 45;
+      max-width: calc(100% - 24px);
+      background: var(--drawer-surface);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 10px 13px;
+      box-shadow: var(--shadow-lg);
+      font-size: 12.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .is-mobile .sim-toast.is-prompt {
+      top: auto;
+      bottom: 12px;
+      left: 10px;
+      right: 10px;
+    }
+
+    .sim-toast-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .is-mobile .sim-toast-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    @media (max-width: 1120px) {
+      .stage-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部三区单行导航栏 -->
+  <header class="workbench-topbar">
+    <div class="wb-brand">Persona Hub (User人设管家)</div>
+
+    <nav class="wb-nav" aria-label="双端视口切换">
+      <button type="button" class="wb-nav-btn is-active" data-view="both">双端同屏预览</button>
+      <button type="button" class="wb-nav-btn" data-view="desktop">电脑宽屏抽屉</button>
+      <button type="button" class="wb-nav-btn" data-view="mobile">360px 手机抽屉</button>
+      <button type="button" class="wb-nav-btn" data-layout-quick="toggle">切换列表 / 纯头像</button>
+    </nav>
+
+    <button type="button" class="ph-btn" id="theme-toggle-btn">切换暗夜深色</button>
+  </header>
+
+  <!-- 版本摘要与进卡专属版本检测实测条 -->
+  <section class="workbench-subbar">
+    <div class="scheme-brief">
+      <div class="scheme-brief-main">
+        <div class="scheme-brief-title">
+          方案 A 正式实装版 (<span id="plugin-version">v0.1.5</span>) · 无损接管酒馆原生用户设定抽屉 + 列表/纯头像双布局
+        </div>
+        <div class="scheme-brief-desc">
+          人设库支持「列表 ⇄ 纯头像（仅头像与名字）」一键切换；右侧主控台完整集成酒馆原生重命名、备注与标签、复制（含头像克隆）、删除、换头像、三大锁定（锁定聊天 / 锁定角色 / 设为默认）、角色专属多版本与原生世界书/注入位置设置。
+        </div>
+      </div>
+      <div class="entry-sim-bar">
+        <button type="button" class="sim-btn" data-sim="enabled">实测：进卡有专属版且启用</button>
+        <button type="button" class="sim-btn" data-sim="paused">实测：有专属版未启用</button>
+        <button type="button" class="sim-btn" data-sim="other-user">实测：换无专属版 User B 进卡</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 电脑端 + 360px 手机端双设备实时可交互舞台 -->
+  <main class="stage-grid" id="stage-grid" data-view="both">
+    <div class="device-col" id="desktop-col">
+      <div class="device-caption">
+        <span>电脑端 · 无损接管酒馆原生 #PersonaManagement 宽屏抽屉（左人设库 + 右全功能主控台）</span>
+        <span class="num">1020px 宽屏工作区</span>
+      </div>
+      <div class="st-shell is-desktop" id="desktop-shell"></div>
+    </div>
+
+    <div class="device-col" id="mobile-col">
+      <div class="device-caption">
+        <span>手机端 · 360px 窄屏自适应五页签 + 底部半屏操作抽屉（44px 触控区）</span>
+        <span class="num">360 × 720 px</span>
+      </div>
+      <div class="st-shell is-mobile" id="mobile-shell"></div>
+    </div>
+  </main>
+
+  <script>
+    const PERSONAS = [
+      {
+        id: 'xiubaixue',
+        name: '袖白雪',
+        note: '南方小城 · 迟缓软糯少女',
+        tags: ['现代', '常用'],
+        pinned: true,
+        hue1: '#f3d1dc',
+        hue2: '#6b4c5e',
+        hair: '#2b222a',
+        boundChar: '梁既明（2010）',
+        chatLocked: true,
+        isDefault: false,
+        lorebook: '南方梅雨记事',
+        positionLabel: '提示词管理器',
+        variants: [
+          {
+            id: 'v1',
+            name: '梁既明（2010）专属版',
+            char: '梁既明（2010）',
+            enabled: true,
+            desc: 'User_info:\n  name: "袖白雪"\n  nickname: ["小雪"]\n  age: "19（2010年夏）"\n  gender: "女"\n  height: "158cm"\n  identity:\n    - "梁既明隔壁巷口寄住的表妹（角色专属覆盖设定）"\n  background_story:\n    现状: "2010年闷热的梅雨季，抱着碎冰袋坐在梁既明卡座对面，只喝冰红茶。"'
+          }
+        ],
+        baseDesc: 'User_info:\n  name: "袖白雪"\n  nickname: ["白雪"]\n  age: "随剧情"\n  gender: "女"\n  height: "158cm"\n  identity:\n    - "通用默认原版设定（切至未关联角色自动恢复此原版）"\n  background_story:\n    童年(0-12岁): "出生于南方小城，安静怕生，喜欢趴在窗台听雨声。"'
+      },
+      {
+        id: 'user_xilu',
+        name: '{{user}}',
+        note: '希露 · 蜜棕长发大小姐',
+        tags: ['现代'],
+        pinned: false,
+        hue1: '#e6d8f2',
+        hue2: '#6a5680',
+        hair: '#8a624a',
+        boundChar: '陆沉',
+        chatLocked: false,
+        isDefault: true,
+        lorebook: '',
+        positionLabel: '提示词管理器',
+        variants: [],
+        baseDesc: 'User_info:\n  name: "希露"\n  nickname: ["露露", "小露"]\n  age: "21"\n  gender: "女"\n  height: "158cm"\n  appearance:\n    hair: "蜜棕色茂密长发，常随意披散，偶尔扎低马尾"'
+      },
+      {
+        id: 'user_qianjin',
+        name: '{{user}}',
+        note: '港风夜店名媛 · 偏爱欧洲老电影',
+        tags: ['现代'],
+        pinned: false,
+        hue1: '#f5dce0',
+        hue2: '#9c4f66',
+        hair: '#3b2830',
+        boundChar: '',
+        chatLocked: false,
+        isDefault: false,
+        lorebook: '',
+        positionLabel: '提示词管理器',
+        variants: [
+          {
+            id: 'v2',
+            name: '周京泽 专属版',
+            char: '周京泽',
+            enabled: false,
+            desc: 'User_info:\n  name: "陆鸢"\n  identity:\n    - "周京泽前女友 · 归国摄影师（当前暂停未启用）"'
+          }
+        ],
+        baseDesc: 'User_info:\n  name: "{{user}}"\n  nickname: ["大小姐"]\n  age: "23"\n  gender: "女"\n  identity:\n    - "私密酒吧常客，享受不被镜头紧盯的自由"'
+      },
+      {
+        id: 'chenzhiyao',
+        name: '陈之遥',
+        note: '小药丸 · 26岁中医馆传人',
+        tags: ['现代', '常用'],
+        pinned: false,
+        hue1: '#fde2e8',
+        hue2: '#c76b85',
+        hair: '#4a333b',
+        boundChar: '裴述',
+        chatLocked: false,
+        isDefault: false,
+        lorebook: '',
+        positionLabel: '提示词管理器',
+        variants: [],
+        baseDesc: 'User_info:\n  name: "陈之遥"\n  nickname: ["遥遥", "小药丸"]\n  age: "26"\n  gender: "女"\n  height: "164cm"'
+      },
+      {
+        id: 'chuxige',
+        name: '楚惜歌',
+        note: '京郊庄园孤女 · 极早学会展颜',
+        tags: ['古风'],
+        pinned: false,
+        hue1: '#dce3f2',
+        hue2: '#435375',
+        hair: '#1e222d',
+        boundChar: '谢危',
+        chatLocked: false,
+        isDefault: false,
+        lorebook: '',
+        positionLabel: '提示词管理器',
+        variants: [],
+        baseDesc: 'User_info:\n  name: "楚惜歌"\n  age: "17"\n  gender: "女"\n  background_story:\n    童年(0-12岁): "极早便学会了展颜而笑，庄中管事会多塞给她半块蜜饯。"'
+      },
+      {
+        id: 'cuiying',
+        name: '崔莹',
+        note: '博陵崔氏庶女 · 外柔内韧',
+        tags: ['古风'],
+        pinned: false,
+        hue1: '#e0ebe5',
+        hue2: '#4a6b5d',
+        hair: '#232b28',
+        boundChar: '',
+        chatLocked: false,
+        isDefault: false,
+        lorebook: '',
+        positionLabel: '提示词管理器',
+        variants: [],
+        baseDesc: 'User_info:\n  name: "崔莹"\n  age: "18"\n  gender: "女"\n  identity:\n    - "博陵崔氏旁支庶女"'
+      },
+      {
+        id: 'dumianmian',
+        name: '杜绵绵',
+        note: '甜品师 · 慢热软萌系',
+        tags: ['现代'],
+        pinned: false,
+        hue1: '#f9ebd8',
+        hue2: '#a6754b',
+        hair: '#6e4f3a',
+        boundChar: '',
+        chatLocked: false,
+        isDefault: false,
+        lorebook: '',
+        positionLabel: '提示词管理器',
+        variants: [],
+        baseDesc: 'User_info:\n  name: "杜绵绵"\n  age: "22"\n  gender: "女"'
+      },
+      {
+        id: 'guanglingwang',
+        name: '广陵王',
+        note: '女扮男装亲王 · 绣衣校尉主君',
+        tags: ['古风'],
+        pinned: false,
+        hue1: '#f5e4c8',
+        hue2: '#9c6228',
+        hair: '#2e2118',
+        boundChar: '袁基',
+        chatLocked: false,
+        isDefault: false,
+        lorebook: '绣衣楼案卷',
+        positionLabel: '聊天深度 @ 4',
+        variants: [],
+        baseDesc: 'User_info:\n  name: "广陵王"\n  gender: "女（对外男装）"\n  identity:\n    - "广陵亲王 · 绣衣楼楼主"'
+      }
+    ];
+
+    const state = {
+      view: 'both',
+      theme: 'sakura',
+      viewMode: 'list', // 'list' | 'avatar'
+      desktopTab: 'main',
+      mobileTab: 'library',
+      selectedId: 'xiubaixue',
+      currentChar: '梁既明（2010）',
+      search: '',
+      group: '全部',
+      renaming: false,
+      renameDraft: '',
+      editingMeta: false,
+      noteDraft: '',
+      tagsDraft: '',
+      creatingNew: false,
+      newNameDraft: '',
+      newNoteDraft: '',
+      confirmDelete: false,
+      showAdvNative: false,
+      showVariantDrawer: false,
+      nativeFallbackPreview: false,
+      mobileSheetPersonaId: null,
+      simAlert: null
+    };
+
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderAvatarSvg(p) {
+      return `
+        <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="g_${esc(p.id)}" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="${p.hue1}" />
+              <stop offset="100%" stop-color="${p.hue2}" />
+            </linearGradient>
+          </defs>
+          <rect width="80" height="80" fill="url(#g_${esc(p.id)})" />
+          <circle cx="40" cy="31" r="15" fill="${p.hair}" />
+          <circle cx="40" cy="33" r="11.5" fill="#fff5f2" />
+          <path d="M27 29 Q40 17 53 29 Q50 20 40 19 Q30 20 27 29 Z" fill="${p.hair}" />
+          <circle cx="35.8" cy="33.5" r="1.5" fill="#2d2228" />
+          <circle cx="44.2" cy="33.5" r="1.5" fill="#2d2228" />
+          <path d="M37.5 38.5 Q40 40.3 42.5 38.5" stroke="#c46b7c" stroke-width="1.4" fill="none" stroke-linecap="round" />
+          <path d="M22 76 Q25 51 40 51 Q55 51 58 76 Z" fill="rgba(255,255,255,0.78)" />
+        </svg>
+      `;
+    }
+
+    function getAllTags() {
+      const set = new Set();
+      PERSONAS.forEach((p) => (p.tags || []).forEach((t) => set.add(t)));
+      return [...set];
+    }
+
+    function getActivePersona() {
+      return PERSONAS.find((p) => p.id === state.selectedId) || PERSONAS[0];
+    }
+
+    function getFilteredPersonas() {
+      const q = state.search.trim().toLowerCase();
+      const sorted = [...PERSONAS].sort((a, b) => {
+        if ((a.id === state.selectedId) !== (b.id === state.selectedId)) {
+          return a.id === state.selectedId ? -1 : 1;
+        }
+        if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+        return a.name.localeCompare(b.name, 'zh-CN');
+      });
+
+      return sorted.filter((p) => {
+        let gOk = true;
+        if (state.group === '同名 {{user}}') gOk = p.name === '{{user}}';
+        else if (state.group === '含专属版') gOk = p.variants.length > 0;
+        else if (state.group === '已绑定') gOk = Boolean(p.chatLocked || p.boundChar || p.isDefault);
+        else if (state.group !== '全部') gOk = (p.tags || []).includes(state.group);
+
+        const qOk =
+          !q ||
+          p.name.toLowerCase().includes(q) ||
+          (p.note || '').toLowerCase().includes(q) ||
+          (p.boundChar || '').toLowerCase().includes(q) ||
+          (p.tags || []).some((t) => t.toLowerCase().includes(q));
+        return gOk && qOk;
+      });
+    }
+
+    function buildRightStatus(p, isSelected) {
+      const flags = [];
+      if (isSelected) flags.push('当前');
+      if (p.chatLocked) flags.push('锁聊天');
+      else if (p.boundChar === state.currentChar) flags.push('锁角色');
+      else if (p.isDefault) flags.push('默认');
+      else if (p.pinned) flags.push('置顶');
+      return flags.join(' · ');
+    }
+
+    function getPersonaCleanSubtitle(p) {
+      const parts = [];
+      if (p.note) parts.push(p.note);
+      if (p.variants.length > 0) {
+        const live = p.variants.some((v) => v.enabled);
+        parts.push(live ? `专属生效` : `专属版 ${p.variants.length}`);
+      }
+      if (p.boundChar) {
+        parts.push(p.boundChar === state.currentChar ? '已锁当前角色' : `绑 ${p.boundChar}`);
+      }
+      if (parts.length === 0 && p.tags?.length) {
+        parts.push(p.tags.join(' / '));
+      }
+      return parts.join(' · ') || '未设备注';
+    }
+
+    function renderFilterToolbar(totalCount) {
+      const dynamicTags = getAllTags();
+      const filterItems = ['全部', '同名 {{user}}', '含专属版', '已绑定', ...dynamicTags];
+      const createBoxHtml = state.creatingNew
+        ? `
+          <div class="inline-edit-box">
+            <div style="font-weight:700;">新建文本人设</div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <input class="ph-search" data-role="new-name" placeholder="人设名称（如 {{user}}）" value="${esc(state.newNameDraft)}" />
+              <input class="ph-search" data-role="new-note" placeholder="简短备注（可选）" value="${esc(state.newNoteDraft)}" />
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:6px;">
+              <button type="button" class="ph-btn" data-act="cancel-new">取消</button>
+              <button type="button" class="ph-btn ph-btn-primary" data-act="confirm-new">创建并启用</button>
+            </div>
+          </div>
+        `
+        : '';
+
+      return `
+        <div class="ph-filter-bar">
+          <input type="search" class="ph-search" data-role="search" placeholder="搜索名称、备注、标签..." value="${esc(state.search)}" />
+          <div class="view-seg" role="group" aria-label="列表或纯头像模式">
+            <button type="button" class="view-seg-btn ${state.viewMode === 'list' ? 'is-active' : ''}" data-set-view="list">列表</button>
+            <button type="button" class="view-seg-btn ${state.viewMode === 'avatar' ? 'is-active' : ''}" data-set-view="avatar">头像</button>
+          </div>
+          <button type="button" class="ph-btn" data-act="mock-toast" data-msg="已唤起酒馆原生图片选择与头像裁切框">上传</button>
+          <button type="button" class="ph-btn ph-btn-primary" data-act="toggle-new">+ 新建</button>
+        </div>
+        <div class="ph-group-tabs">
+          <div class="ph-group-links">
+            ${filterItems
+              .map(
+                (g) =>
+                  `<button type="button" class="ph-g-btn ${state.group === g ? 'is-active' : ''}" data-group="${esc(g)}">${esc(g)}${g === '全部' ? ` <span class="num">${PERSONAS.length}</span>` : ''}</button>`
+              )
+              .join('')}
+          </div>
+          <span style="font-size:11.5px; color:var(--ink-2); white-space:nowrap;" class="num">${totalCount} 项</span>
+        </div>
+        ${createBoxHtml}
+      `;
+    }
+
+    function renderRosterItems(list, activeP, isMobile) {
+      if (state.viewMode === 'avatar') {
+        // 纯头像模式：只有正方形头像和单行名字，没有任何后面介绍文字
+        return `
+          <div class="pure-avatar-grid">
+            ${list
+              .map(
+                (p) => `
+              <div class="pure-avatar-tile ${p.id === activeP.id ? 'is-selected' : ''}" data-pick="${esc(p.id)}" data-device="${isMobile ? 'mobile' : 'desktop'}">
+                <div class="pure-tile-box">
+                  ${renderAvatarSvg(p)}
+                  ${
+                    isMobile
+                      ? `<button type="button" class="tile-more-btn" data-sheet="${esc(p.id)}" aria-label="人设操作">⋯</button>`
+                      : ''
+                  }
+                </div>
+                <div class="pure-tile-name">${esc(p.name)}</div>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="roster-list-grid">
+          ${list
+            .map((p) => {
+              const stat = buildRightStatus(p, p.id === activeP.id);
+              return `
+                <div class="persona-clean-card ${p.id === activeP.id ? 'is-selected' : ''}" data-pick="${esc(p.id)}" data-device="${isMobile ? 'mobile' : 'desktop'}">
+                  <div class="ph-ava">${renderAvatarSvg(p)}</div>
+                  <div class="p-info">
+                    <div class="p-name-line">
+                      <span class="p-name">${esc(p.name)}</span>
+                      ${stat ? `<span class="p-state-text">${esc(stat)}</span>` : ''}
+                    </div>
+                    <div class="p-sub">${esc(getPersonaCleanSubtitle(p))}</div>
+                  </div>
+                  ${
+                    isMobile
+                      ? `<button type="button" class="row-more-btn" data-sheet="${esc(p.id)}" aria-label="更多操作">⋯</button>`
+                      : ''
+                  }
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+    }
+
+    function renderInspectorPane(p) {
+      const v = p.variants[0] || null;
+      const isVarActive = Boolean(v && v.enabled);
+      const shownDesc = isVarActive ? v.desc : p.baseDesc;
+      const isBoundCurChar = p.boundChar === state.currentChar;
+      const allTags = getAllTags();
+
+      const renameHtml = state.renaming
+        ? `
+          <div class="inline-edit-box">
+            <div style="display:flex; gap:6px;">
+              <input class="ph-search" data-role="rename-input" value="${esc(state.renameDraft)}" placeholder="输入新显示名称..." />
+              <button type="button" class="ph-btn ph-btn-primary" data-act="save-rename">保存</button>
+              <button type="button" class="ph-btn" data-act="cancel-rename">取消</button>
+            </div>
+          </div>
+        `
+        : '';
+
+      const metaEditHtml = state.editingMeta
+        ? `
+          <div class="inline-edit-box">
+            <input class="ph-search" data-role="note-input" value="${esc(state.noteDraft)}" placeholder="简短备注（同步写入酒馆原生备注）..." />
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              ${allTags
+                .map((t) => {
+                  const on = state.tagsDraft
+                    .split(/[,，]/)
+                    .map((s) => s.trim())
+                    .includes(t);
+                  return `<button type="button" class="ph-ghost-btn" style="${on ? 'border-color:var(--accent);color:var(--accent-ink);background:var(--accent-soft);' : ''}" data-qtag="${esc(t)}">${on ? '✓ ' : '+ '}${esc(t)}</button>`;
+                })
+                .join('')}
+            </div>
+            <input class="ph-search" data-role="tags-input" value="${esc(state.tagsDraft)}" placeholder="自定义分组标签（逗号分隔，如：现代, 常用）..." />
+            <div style="display:flex; justify-content:flex-end; gap:6px;">
+              <button type="button" class="ph-btn" data-act="cancel-meta">取消</button>
+              <button type="button" class="ph-btn ph-btn-primary" data-act="save-meta">保存备注与标签</button>
+            </div>
+          </div>
+        `
+        : '';
+
+      const deleteHtml = state.confirmDelete
+        ? `
+          <div class="inline-edit-box is-danger">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <span>确认彻底删除人设「<strong>${esc(p.name)}</strong>」吗？</span>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="ph-btn" data-act="cancel-delete">取消</button>
+                <button type="button" class="ph-btn ph-btn-danger" data-act="confirm-delete">确认删除</button>
+              </div>
+            </div>
+          </div>
+        `
+        : '';
+
+      const variantDrawerHtml = state.showVariantDrawer
+        ? `
+          <div class="inline-edit-box">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>多版本管理（${esc(p.name)}）</strong>
+              <button type="button" class="ph-ghost-btn" data-act="use-variant">+ 新建当前角色专属版</button>
+            </div>
+            ${
+              p.variants.length === 0
+                ? `<div style="color:var(--ink-2);">暂无专属版本，点击右上角可把当前设定另存为角色专属版（原版保留不动）。</div>`
+                : p.variants
+                    .map(
+                      (vr) => `
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding-top:4px; border-top:1px solid var(--drawer-border);">
+                      <span><strong>${esc(vr.name)}</strong> · 关联：${esc(vr.char)}</span>
+                      <span style="color:var(--accent-ink); font-weight:600;">${vr.enabled ? '生效中' : '已暂停'}</span>
+                    </div>`
+                    )
+                    .join('')
+            }
+          </div>
+        `
+        : '';
+
+      const advNativeHtml = state.showAdvNative
+        ? `
+          <div class="inline-edit-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span>人设专属世界书：<strong>${esc(p.lorebook || '未绑定')}</strong></span>
+              <div style="display:flex; gap:5px;">
+                <button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已打开酒馆原生人设世界书选择器">绑定/更换世界书</button>
+                <button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已将当前人设名字同步写入本对话全部用户消息">同步名字到本对话</button>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <span>设定注入位置：</span>
+              <select class="ph-search" style="height:28px; max-width:210px;">
+                <option>在提示词管理器 / 故事字符串中</option>
+                <option>作者注释上方</option>
+                <option>作者注释下方</option>
+                <option>插入聊天指定深度 (@ Depth)</option>
+              </select>
+            </div>
+          </div>
+        `
+        : '';
+
+      return `
+        <div class="inspector-pane">
+          <div class="insp-head">
+            <div class="ph-ava lg" data-act="mock-toast" data-msg="已调用酒馆原生换头像与图片裁切框">
+              ${renderAvatarSvg(p)}
+              <span class="ava-hint">换头像</span>
+            </div>
+            <div class="insp-title-wrap">
+              <div class="insp-name-row">
+                <div class="insp-name">${esc(p.name)}</div>
+                <button type="button" class="ph-ghost-btn" style="${p.pinned ? 'color:var(--accent-ink);border-color:var(--accent-border);background:var(--accent-soft);' : ''}" data-act="toggle-pin">
+                  ${p.pinned ? '已置顶' : '置顶'}
+                </button>
+              </div>
+              <div class="insp-note" data-act="open-meta" title="点击编辑备注与分组标签">
+                ${esc(p.note || '点击添加备注与标签（区分同名 {{user}}）')}${p.tags?.length ? ` · ${esc(p.tags.join(' / '))}` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="crud-strip">
+            <button type="button" class="ph-ghost-btn" data-act="open-rename">重命名</button>
+            <button type="button" class="ph-ghost-btn" data-act="open-meta">备注与标签</button>
+            <button type="button" class="ph-ghost-btn" data-act="duplicate-persona">复制</button>
+            <button type="button" class="ph-ghost-btn" data-act="go-weaver">AI 润色</button>
+            <button type="button" class="ph-ghost-btn is-danger" style="margin-left:auto;" data-act="ask-delete">删除</button>
+          </div>
+
+          ${renameHtml}
+          ${metaEditHtml}
+          ${deleteHtml}
+
+          <!-- 酒馆原生三大锁定开关 -->
+          <div class="bind-strip">
+            <button type="button" class="bind-toggle ${p.chatLocked ? 'is-on' : ''}" data-act="toggle-chat-lock">
+              ${p.chatLocked ? '已锁当前聊天' : '锁定聊天'}
+            </button>
+            <button type="button" class="bind-toggle ${isBoundCurChar ? 'is-on' : ''}" data-act="toggle-char-bind">
+              ${isBoundCurChar ? '已锁当前角色' : '锁定角色'}
+            </button>
+            <button type="button" class="bind-toggle ${p.isDefault ? 'is-on' : ''}" data-act="toggle-default">
+              ${p.isDefault ? '全局默认人设' : '设为默认'}
+            </button>
+          </div>
+
+          <!-- 角色关联专属版本切换 -->
+          <div class="variant-switch-bar">
+            <div class="vs-top">
+              <span style="font-weight:700;">角色专属覆盖版 · ${esc(state.currentChar)}</span>
+              <button type="button" class="ph-ghost-btn" style="padding:1px 6px;" data-act="toggle-var-drawer">
+                多版本管理 (${p.variants.length})
+              </button>
+            </div>
+            <div class="vs-seg">
+              <button type="button" class="vs-opt ${!isVarActive ? 'is-active' : ''}" data-act="use-base">
+                默认通用原版
+              </button>
+              <button type="button" class="vs-opt ${isVarActive ? 'is-active' : ''}" data-act="use-variant">
+                ${v ? (isVarActive ? `生效中：${esc(v.name)}` : `启用：${esc(v.name)}`) : '+ 存为当前角色专属版'}
+              </button>
+            </div>
+          </div>
+
+          ${variantDrawerHtml}
+
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <div style="display:flex; justify-content:space-between; font-size:11.5px; color:var(--ink-2);">
+              <span>${isVarActive ? '正在编辑：角色专属覆盖版（切至其他角色自动恢复原版）' : '正在编辑：默认通用原版设定'}</span>
+              <span class="num">${shownDesc.length} 字 · 实时同步</span>
+            </div>
+            <textarea class="ph-desc-editor" data-role="live-desc" aria-label="人设设定正文">${esc(shownDesc)}</textarea>
+          </div>
+
+          <div class="adv-toggle-bar">
+            <button type="button" class="adv-toggle-btn" data-act="toggle-adv">
+              <span>原生进阶：世界书 (${esc(p.lorebook || '无')}) · 注入位置 (${esc(p.positionLabel || '提示词管理器')})</span>
+              <span>${state.showAdvNative ? '▲' : '▼'}</span>
+            </button>
+            ${advNativeHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWeaverPage(p) {
+      return `
+        <div class="inspector-pane">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <div style="font-size:14px; font-weight:700;">AI 人设丰满扩写与深度润色 · ${esc(p.name)}</div>
+              <div style="font-size:12px; color:var(--ink-2);">以你的要求为最高优先 · 严格锁定 User_info 内置 YAML 模板结构</div>
+            </div>
+            <span style="font-size:12px; color:var(--accent-ink); font-weight:600;">渠道：柏宝箱共享渠道</span>
+          </div>
+
+          <div style="font-size:12px; color:var(--ink-2); padding:8px 10px; background:var(--drawer-subtle); border-radius:8px;">
+            已勾选参考源：角色卡「${esc(state.currentChar)}」 · 当前开场白 #1 · 绑定世界书 (3条)
+          </div>
+
+          <textarea class="ph-desc-editor" style="min-height:88px;">把简单零散设定扩写丰满为完整人设；同一处细节不要在不同板块重复出现。</textarea>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="ph-btn ph-btn-primary" data-act="mock-toast" data-msg="已流式生成并生成折叠式 Diff 对比">开始 AI 生成 / 润色对比</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="ph-btn" data-act="mock-toast" data-msg="已存为当前角色专属覆盖版（原版安全保留）">存为「${esc(state.currentChar)}」专属版</button>
+              <button type="button" class="ph-btn" data-act="mock-toast" data-msg="已覆盖更新通用原版">覆盖通用原版</button>
+            </div>
+          </div>
+
+          <div style="border-top:1px solid var(--drawer-border); padding-top:10px; display:flex; flex-direction:column; gap:6px;">
+            <div style="font-size:12px; font-weight:600;">在当前结果基础上继续追加调整 / 重新生成（常驻保留不清空）</div>
+            <div style="display:flex; gap:8px;">
+              <input class="ph-search" value="同一处设定、细节不要在不同板块重复出现，只保留最合适的一处" readonly />
+              <button type="button" class="ph-btn ph-btn-primary" data-act="mock-toast" data-msg="已按追加要求迭代更新全文（输入框指令常驻保留）">追加生成</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTweakerPage() {
+      return `
+        <div class="inspector-pane">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <div style="font-size:14px; font-weight:700;">0 刷新无损设定微调补丁</div>
+              <div style="font-size:12px; color:var(--ink-2);">仅在发往模型前动态替换提示词，绝不篡改人设底稿 · 切卡 0 整页刷新</div>
+            </div>
+            <button type="button" class="ph-btn ph-btn-primary" data-act="mock-toast" data-msg="已根据角色卡世界观生成 3 条服饰与身份适配补丁">AI 世界观适配补丁</button>
+          </div>
+          <div class="inline-edit-box">
+            <div style="display:flex; justify-content:space-between;">
+              <strong>古风服饰替换（角色级补丁）</strong>
+              <span style="color:var(--accent-ink); font-weight:600;">已自动避让专属版</span>
+            </div>
+            <div style="color:var(--ink-2);">replace · 命中专属覆盖版时默认自动跳过防冲突</div>
+          </div>
+          <div class="inline-edit-box">
+            <div style="display:flex; justify-content:space-between;">
+              <strong>梅雨季受伤绷带状态（当前聊天级补丁）</strong>
+              <span style="color:var(--ok); font-weight:600;">生效中</span>
+            </div>
+            <div style="color:var(--ink-2);">append · 右手腕裹着冰袋与薄纱布</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSettingsPage() {
+      return `
+        <div class="inspector-pane">
+          <div style="font-size:14px; font-weight:700;">API 渠道与原生抽屉接管设置</div>
+          <div class="inline-edit-box">
+            <div style="display:flex; justify-content:space-between;">
+              <strong>复用柏宝箱 / 柏宝书共享渠道 (baibai_api_channels)</strong>
+              <span style="color:var(--accent-ink); font-weight:600;">已连接</span>
+            </div>
+            <div style="color:var(--ink-2);">同时支持跟随酒馆主对话 API 与本插件内置独立副 API</div>
+          </div>
+          <div class="inline-edit-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div>
+                <strong>完整接管酒馆原生「用户设定」抽屉界面（推荐）</strong>
+                <div style="color:var(--ink-2);">随时可一键退回酒馆原生界面或独立防误关弹窗，全部头像与原生配置 100% 互通</div>
+              </div>
+              <button type="button" class="ph-ghost-btn" data-act="toggle-native">预览原生回退</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSimAlertOverlay() {
+      if (!state.simAlert) return '';
+      if (state.simAlert.type === 'toast') {
+        return `
+          <div class="sim-toast">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+              <strong style="color:var(--accent-ink);">${esc(state.simAlert.title)}</strong>
+              <button type="button" class="ph-ghost-btn" style="padding:1px 6px;" data-act="close-sim">×</button>
+            </div>
+            <div style="color:var(--ink-2);">${esc(state.simAlert.body)}</div>
+          </div>
+        `;
+      }
+      return `
+        <div class="sim-toast is-prompt">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+            <div>
+              <div style="font-weight:700;">检测到未启用的角色专属版本</div>
+              <div style="color:var(--ink-2); margin-top:3px;">
+                当前人设「<strong>${esc(state.simAlert.user)}</strong>」下存有「<strong>${esc(state.simAlert.char)}</strong>」的专属版本「<strong>${esc(state.simAlert.vName)}</strong>」，是否立即启用？
+              </div>
+            </div>
+            <button type="button" class="ph-ghost-btn" style="padding:1px 6px;" data-act="close-sim">×</button>
+          </div>
+          <div class="sim-toast-actions">
+            <button type="button" class="ph-btn" data-act="close-sim">暂不启用</button>
+            <button type="button" class="ph-btn ph-btn-primary" data-act="confirm-sim-enable">立即启用专属版</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDrawerShell(isMobile) {
+      const activeP = getActivePersona();
+      const list = getFilteredPersonas();
+      const tabs = isMobile
+        ? [
+            { id: 'current', label: '当前' },
+            { id: 'library', label: '人设库' },
+            { id: 'weaver', label: 'AI 润色' },
+            { id: 'tweaker', label: '微调' },
+            { id: 'settings', label: '设置' }
+          ]
+        : [
+            { id: 'main', label: `人设库与主控 (${PERSONAS.length})` },
+            { id: 'weaver', label: 'AI 生成与润色' },
+            { id: 'tweaker', label: '设定微调补丁' },
+            { id: 'settings', label: '渠道与设置' }
+          ];
+
+      const resolvedTab = isMobile ? state.mobileTab : state.desktopTab;
+      const activeVar = activeP.variants.find((v) => v.enabled);
+
+      let bodyHtml = '';
+      if (state.nativeFallbackPreview) {
+        bodyHtml = `
+          <div class="inspector-pane" style="text-align:center; padding:32px 16px;">
+            <div style="font-weight:700; font-size:14px;">当前处于酒馆原生「用户设定」界面</div>
+            <div style="font-size:12.5px; color:var(--ink-2); max-width:420px; margin:4px auto 12px;">
+              无损 DOM 接管机制：底层 #persona_description、原生头像裁切上传、三个原生锁定按钮与备份恢复全部原样保留在页面中，随时可一键返回人设管家接管界面。
+            </div>
+            <div>
+              <button type="button" class="ph-btn ph-btn-primary" data-act="toggle-native">返回人设管家接管界面</button>
+            </div>
+          </div>
+        `;
+      } else if (resolvedTab === 'weaver') {
+        bodyHtml = renderWeaverPage(activeP);
+      } else if (resolvedTab === 'tweaker') {
+        bodyHtml = renderTweakerPage();
+      } else if (resolvedTab === 'settings') {
+        bodyHtml = renderSettingsPage();
+      } else if (!isMobile && resolvedTab === 'main') {
+        bodyHtml = `
+          <div class="split-studio">
+            <div style="display:flex; flex-direction:column; gap:9px; min-width:0;">
+              ${renderFilterToolbar(list.length)}
+              ${renderRosterItems(list, activeP, false)}
+            </div>
+            ${renderInspectorPane(activeP)}
+          </div>
+        `;
+      } else if (resolvedTab === 'current') {
+        bodyHtml = renderInspectorPane(activeP);
+      } else {
+        bodyHtml = `
+          ${renderFilterToolbar(list.length)}
+          ${renderRosterItems(list, activeP, true)}
+        `;
+      }
+
+      const sheetP =
+        isMobile && state.mobileSheetPersonaId
+          ? PERSONAS.find((x) => x.id === state.mobileSheetPersonaId)
+          : null;
+      const mobileSheetHtml = sheetP
+        ? `
+          <div class="mobile-sheet-backdrop" data-act="close-sheet">
+            <div class="mobile-sheet" onclick="event.stopPropagation()">
+              <div class="sheet-handle"></div>
+              <div style="display:flex; align-items:center; gap:10px; padding-bottom:6px; border-bottom:1px solid var(--drawer-border);">
+                <div class="ph-ava">${renderAvatarSvg(sheetP)}</div>
+                <div class="p-info">
+                  <div class="p-name">${esc(sheetP.name)}</div>
+                  <div class="p-sub">${esc(getPersonaCleanSubtitle(sheetP))}</div>
+                </div>
+              </div>
+              <div class="sheet-grid">
+                <button type="button" class="sheet-act is-primary" data-sheet-use="${esc(sheetP.id)}">切换并去主控编辑</button>
+                <button type="button" class="sheet-act" data-sheet-weaver="${esc(sheetP.id)}">送入 AI 润色</button>
+                <button type="button" class="sheet-act" data-sheet-lock="chat" data-id="${esc(sheetP.id)}">${sheetP.chatLocked ? '解除聊天锁定' : '锁定当前聊天'}</button>
+                <button type="button" class="sheet-act" data-sheet-lock="char" data-id="${esc(sheetP.id)}">${sheetP.boundChar === state.currentChar ? '解除角色锁定' : '锁定当前角色'}</button>
+                <button type="button" class="sheet-act" data-sheet-lock="default" data-id="${esc(sheetP.id)}">${sheetP.isDefault ? '取消全局默认' : '设为全局默认'}</button>
+                <button type="button" class="sheet-act" data-sheet-dup="${esc(sheetP.id)}">复制此人设</button>
+                <button type="button" class="sheet-act" data-sheet-var="${esc(sheetP.id)}">专属版本 (${sheetP.variants.length})</button>
+                <button type="button" class="sheet-act is-danger" data-sheet-del="${esc(sheetP.id)}">删除人设</button>
+              </div>
+              <button type="button" class="sheet-act" style="width:100%;" data-act="close-sheet">关闭</button>
+            </div>
+          </div>
+        `
+        : '';
+
+      return `
+        <div class="st-native-topbar">
+          <span>SillyTavern · 聊天角色：${esc(state.currentChar)}</span>
+          <div class="st-top-icons">
+            <span class="st-top-ico">API</span>
+            <span class="st-top-ico">世界书</span>
+            <span class="st-top-ico is-active">用户设定 (已接管)</span>
+            <span class="st-top-ico">扩展</span>
+          </div>
+        </div>
+
+        <div class="ph-takeover-head">
+          <div class="ph-head-row">
+            <div class="ph-head-title">
+              <span>用户设定</span>
+              <span class="ph-head-meta">当前生效：<strong>${esc(activeP.name)}</strong>${activeVar ? ` · ${esc(activeVar.name)}` : ''}</span>
+            </div>
+            <div class="ph-head-tools">
+              ${!isMobile ? `<button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已导出酒馆原生人设备份">备份</button><button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已打开酒馆原生人设恢复文件选择">恢复</button>` : ''}
+              <button type="button" class="ph-ghost-btn" data-act="toggle-native">
+                ${state.nativeFallbackPreview ? '恢复接管' : '原生界面'}
+              </button>
+            </div>
+          </div>
+
+          <div class="ph-page-tabs" role="tablist">
+            ${tabs
+              .map(
+                (t) => `
+              <button type="button" class="ph-page-tab ${resolvedTab === t.id ? 'is-active' : ''}" data-tab="${esc(t.id)}" data-device="${isMobile ? 'mobile' : 'desktop'}">
+                ${esc(t.label)}
+              </button>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div class="ph-body">
+          ${bodyHtml}
+        </div>
+
+        ${renderSimAlertOverlay()}
+        ${mobileSheetHtml}
+      `;
+    }
+
+    function renderAll() {
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.getElementById('theme-toggle-btn').textContent =
+        state.theme === 'sakura' ? '切换暗夜深色' : '切换粉白浅色';
+
+      const stage = document.getElementById('stage-grid');
+      stage.setAttribute('data-view', state.view);
+      document.getElementById('desktop-col').style.display =
+        state.view === 'mobile' ? 'none' : 'flex';
+      document.getElementById('mobile-col').style.display =
+        state.view === 'desktop' ? 'none' : 'flex';
+
+      document.querySelectorAll('.wb-nav-btn[data-view]').forEach((b) => {
+        b.classList.toggle('is-active', b.getAttribute('data-view') === state.view);
+      });
+
+      document.getElementById('desktop-shell').innerHTML = renderDrawerShell(false);
+      document.getElementById('mobile-shell').innerHTML = renderDrawerShell(true);
+    }
+
+    document.addEventListener('click', (e) => {
+      const viewBtn = e.target.closest('[data-view]');
+      if (viewBtn) {
+        state.view = viewBtn.getAttribute('data-view');
+        renderAll();
+        return;
+      }
+
+      if (e.target.closest('[data-layout-quick="toggle"]')) {
+        state.viewMode = state.viewMode === 'list' ? 'avatar' : 'list';
+        renderAll();
+        return;
+      }
+
+      const setViewBtn = e.target.closest('[data-set-view]');
+      if (setViewBtn) {
+        state.viewMode = setViewBtn.getAttribute('data-set-view');
+        renderAll();
+        return;
+      }
+
+      if (e.target.closest('#theme-toggle-btn')) {
+        state.theme = state.theme === 'sakura' ? 'night' : 'sakura';
+        renderAll();
+        return;
+      }
+
+      const simBtn = e.target.closest('[data-sim]');
+      if (simBtn) {
+        const mode = simBtn.getAttribute('data-sim');
+        const xiu = PERSONAS.find((x) => x.id === 'xiubaixue') || PERSONAS[0];
+        if (mode === 'enabled') {
+          state.selectedId = xiu.id;
+          if (xiu.variants[0]) xiu.variants[0].enabled = true;
+          state.simAlert = {
+            type: 'toast',
+            title: '已自动启用角色专属版本',
+            body: '已启用专属版本「梁既明（2010）专属版」（当前人设：袖白雪）'
+          };
+        } else if (mode === 'paused') {
+          state.selectedId = xiu.id;
+          if (xiu.variants[0]) xiu.variants[0].enabled = false;
+          state.simAlert = {
+            type: 'prompt',
+            user: '袖白雪',
+            char: '梁既明（2010）',
+            vName: '梁既明（2010）专属版'
+          };
+        } else if (mode === 'other-user') {
+          const chen = PERSONAS.find((x) => x.id === 'chenzhiyao') || PERSONAS[1];
+          state.selectedId = chen.id;
+          state.simAlert = {
+            type: 'toast',
+            title: '换用陈之遥 (User B) 进卡 · 真实环境完全静默',
+            body: '袖白雪存有梁既明专属版，但当前使用的「陈之遥」没有该卡专属版 ➜ 真实酒馆中完全静默不提示！'
+          };
+        }
+        renderAll();
+        return;
+      }
+
+      const tabBtn = e.target.closest('[data-tab]');
+      if (tabBtn) {
+        const t = tabBtn.getAttribute('data-tab');
+        const dev = tabBtn.getAttribute('data-device');
+        if (dev === 'mobile') state.mobileTab = t;
+        else state.desktopTab = t;
+        renderAll();
+        return;
+      }
+
+      const groupBtn = e.target.closest('[data-group]');
+      if (groupBtn) {
+        state.group = groupBtn.getAttribute('data-group');
+        renderAll();
+        return;
+      }
+
+      const qtagBtn = e.target.closest('[data-qtag]');
+      if (qtagBtn) {
+        const t = qtagBtn.getAttribute('data-qtag');
+        const set = new Set(
+          state.tagsDraft
+            .split(/[,，]/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        );
+        if (set.has(t)) set.delete(t);
+        else set.add(t);
+        state.tagsDraft = [...set].join(', ');
+        renderAll();
+        return;
+      }
+
+      const sheetBtn = e.target.closest('[data-sheet]');
+      if (sheetBtn) {
+        e.stopPropagation();
+        state.mobileSheetPersonaId = sheetBtn.getAttribute('data-sheet');
+        renderAll();
+        return;
+      }
+
+      const sheetUse = e.target.closest('[data-sheet-use]');
+      if (sheetUse) {
+        state.selectedId = sheetUse.getAttribute('data-sheet-use');
+        state.mobileSheetPersonaId = null;
+        state.mobileTab = 'current';
+        renderAll();
+        return;
+      }
+
+      const sheetWeaver = e.target.closest('[data-sheet-weaver]');
+      if (sheetWeaver) {
+        state.selectedId = sheetWeaver.getAttribute('data-sheet-weaver');
+        state.mobileSheetPersonaId = null;
+        state.mobileTab = 'weaver';
+        renderAll();
+        return;
+      }
+
+      const sheetLock = e.target.closest('[data-sheet-lock]');
+      if (sheetLock) {
+        const scope = sheetLock.getAttribute('data-sheet-lock');
+        const target = PERSONAS.find((x) => x.id === sheetLock.getAttribute('data-id'));
+        if (target) {
+          if (scope === 'chat') target.chatLocked = !target.chatLocked;
+          if (scope === 'char') target.boundChar = target.boundChar === state.currentChar ? '' : state.currentChar;
+          if (scope === 'default') {
+            const next = !target.isDefault;
+            PERSONAS.forEach((x) => (x.isDefault = false));
+            target.isDefault = next;
+          }
+        }
+        state.mobileSheetPersonaId = null;
+        renderAll();
+        return;
+      }
+
+      const sheetDup = e.target.closest('[data-sheet-dup]');
+      if (sheetDup) {
+        const src = PERSONAS.find((x) => x.id === sheetDup.getAttribute('data-sheet-dup'));
+        if (src) {
+          const clone = {
+            ...src,
+            id: 'copy_' + Date.now(),
+            name: src.name + ' (副本)',
+            chatLocked: false,
+            isDefault: false,
+            variants: []
+          };
+          PERSONAS.unshift(clone);
+          state.selectedId = clone.id;
+        }
+        state.mobileSheetPersonaId = null;
+        renderAll();
+        return;
+      }
+
+      const sheetVar = e.target.closest('[data-sheet-var]');
+      if (sheetVar) {
+        state.selectedId = sheetVar.getAttribute('data-sheet-var');
+        state.mobileSheetPersonaId = null;
+        state.mobileTab = 'current';
+        state.showVariantDrawer = true;
+        renderAll();
+        return;
+      }
+
+      const sheetDel = e.target.closest('[data-sheet-del]');
+      if (sheetDel) {
+        state.selectedId = sheetDel.getAttribute('data-sheet-del');
+        state.mobileSheetPersonaId = null;
+        state.mobileTab = 'current';
+        state.confirmDelete = true;
+        renderAll();
+        return;
+      }
+
+      const pickCard = e.target.closest('[data-pick]');
+      if (pickCard) {
+        const nextId = pickCard.getAttribute('data-pick');
+        const dev = pickCard.getAttribute('data-device');
+        if (nextId === state.selectedId && dev === 'mobile') {
+          state.mobileTab = 'current';
+        } else {
+          state.selectedId = nextId;
+          state.renaming = false;
+          state.editingMeta = false;
+          state.confirmDelete = false;
+        }
+        renderAll();
+        return;
+      }
+
+      const actEl = e.target.closest('[data-act]');
+      if (actEl) {
+        const act = actEl.getAttribute('data-act');
+        const p = getActivePersona();
+        if (act === 'close-sheet') {
+          state.mobileSheetPersonaId = null;
+        } else if (act === 'close-sim') {
+          state.simAlert = null;
+        } else if (act === 'confirm-sim-enable') {
+          const xiu = PERSONAS.find((x) => x.id === 'xiubaixue') || p;
+          if (xiu.variants[0]) xiu.variants[0].enabled = true;
+          state.simAlert = {
+            type: 'toast',
+            title: '已启用专属版本',
+            body: '已立即切换为「梁既明（2010）专属版」并同步写入酒馆人设框'
+          };
+        } else if (act === 'toggle-native') {
+          state.nativeFallbackPreview = !state.nativeFallbackPreview;
+        } else if (act === 'toggle-new') {
+          state.creatingNew = !state.creatingNew;
+          state.newNameDraft = '';
+          state.newNoteDraft = '';
+        } else if (act === 'cancel-new') {
+          state.creatingNew = false;
+        } else if (act === 'confirm-new') {
+          const nm = state.newNameDraft.trim() || '{{user}}';
+          const created = {
+            id: 'new_' + Date.now(),
+            name: nm,
+            note: state.newNoteDraft.trim() || '新建自定义人设',
+            tags: ['现代'],
+            pinned: false,
+            hue1: '#e4eaf8',
+            hue2: '#566b99',
+            hair: '#2a3040',
+            boundChar: '',
+            chatLocked: false,
+            isDefault: false,
+            lorebook: '',
+            positionLabel: '提示词管理器',
+            variants: [],
+            baseDesc: `User_info:\n  name: "${nm}"\n  age: ""\n  gender: ""`
+          };
+          PERSONAS.unshift(created);
+          state.selectedId = created.id;
+          state.creatingNew = false;
+          state.mobileTab = 'current';
+        } else if (act === 'toggle-pin') {
+          p.pinned = !p.pinned;
+        } else if (act === 'open-rename') {
+          state.renaming = !state.renaming;
+          state.renameDraft = p.name;
+        } else if (act === 'cancel-rename') {
+          state.renaming = false;
+        } else if (act === 'save-rename') {
+          if (state.renameDraft.trim()) p.name = state.renameDraft.trim();
+          state.renaming = false;
+        } else if (act === 'open-meta') {
+          state.editingMeta = !state.editingMeta;
+          state.noteDraft = p.note || '';
+          state.tagsDraft = (p.tags || []).join(', ');
+        } else if (act === 'cancel-meta') {
+          state.editingMeta = false;
+        } else if (act === 'save-meta') {
+          p.note = state.noteDraft.trim();
+          p.tags = state.tagsDraft
+            .split(/[,，]/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          state.editingMeta = false;
+        } else if (act === 'duplicate-persona') {
+          const clone = {
+            ...p,
+            id: 'dup_' + Date.now(),
+            name: p.name + ' (副本)',
+            tags: [...(p.tags || [])],
+            chatLocked: false,
+            isDefault: false,
+            variants: []
+          };
+          PERSONAS.unshift(clone);
+          state.selectedId = clone.id;
+          state.simAlert = {
+            type: 'toast',
+            title: '已复制人设（含原头像克隆）',
+            body: `已复制创建「${clone.name}」并保留通用原版、备注与分组标签`
+          };
+        } else if (act === 'ask-delete') {
+          state.confirmDelete = !state.confirmDelete;
+        } else if (act === 'cancel-delete') {
+          state.confirmDelete = false;
+        } else if (act === 'confirm-delete') {
+          if (PERSONAS.length <= 1) {
+            state.simAlert = { type: 'toast', title: '无法删除', body: '至少需要保留一个 User 人设' };
+          } else {
+            const idx = PERSONAS.findIndex((x) => x.id === p.id);
+            if (idx >= 0) PERSONAS.splice(idx, 1);
+            state.selectedId = PERSONAS[0].id;
+            state.confirmDelete = false;
+          }
+        } else if (act === 'go-weaver') {
+          state.desktopTab = 'weaver';
+          state.mobileTab = 'weaver';
+        } else if (act === 'toggle-chat-lock') {
+          p.chatLocked = !p.chatLocked;
+        } else if (act === 'toggle-char-bind') {
+          p.boundChar = p.boundChar === state.currentChar ? '' : state.currentChar;
+        } else if (act === 'toggle-default') {
+          const next = !p.isDefault;
+          PERSONAS.forEach((x) => (x.isDefault = false));
+          p.isDefault = next;
+        } else if (act === 'toggle-var-drawer') {
+          state.showVariantDrawer = !state.showVariantDrawer;
+        } else if (act === 'toggle-adv') {
+          state.showAdvNative = !state.showAdvNative;
+        } else if (act === 'use-base') {
+          if (p.variants[0]) p.variants[0].enabled = false;
+        } else if (act === 'use-variant') {
+          if (!p.variants[0]) {
+            p.variants.push({
+              id: 'v_' + Date.now(),
+              name: state.currentChar + ' 专属版',
+              char: state.currentChar,
+              enabled: true,
+              desc: p.baseDesc + '\n  # 当前角色专属覆盖补充设定'
+            });
+          } else {
+            p.variants[0].enabled = true;
+          }
+        } else if (act === 'mock-toast') {
+          state.simAlert = {
+            type: 'toast',
+            title: '交互预览反馈',
+            body: actEl.getAttribute('data-msg') || '操作已执行'
+          };
+        }
+        renderAll();
+      }
+    });
+
+    document.addEventListener('input', (e) => {
+      if (e.target.matches('[data-role="search"]')) {
+        state.search = e.target.value;
+        const val = e.target.value;
+        renderAll();
+        document.querySelectorAll('[data-role="search"]').forEach((inp) => {
+          if (document.activeElement !== inp) inp.value = val;
+        });
+      } else if (e.target.matches('[data-role="rename-input"]')) {
+        state.renameDraft = e.target.value;
+      } else if (e.target.matches('[data-role="note-input"]')) {
+        state.noteDraft = e.target.value;
+      } else if (e.target.matches('[data-role="tags-input"]')) {
+        state.tagsDraft = e.target.value;
+      } else if (e.target.matches('[data-role="new-name"]')) {
+        state.newNameDraft = e.target.value;
+      } else if (e.target.matches('[data-role="new-note"]')) {
+        state.newNoteDraft = e.target.value;
+      } else if (e.target.matches('[data-role="live-desc"]')) {
+        const p = getActivePersona();
+        if (p.variants[0]?.enabled) p.variants[0].desc = e.target.value;
+        else p.baseDesc = e.target.value;
+      }
+    });
+
+    renderAll();
+  </script>
+</body>
 </html>

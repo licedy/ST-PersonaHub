@@ -21,6 +21,7 @@ import { computePatchedPersona } from './patch-engine.js';
 import {
   syncPersonaVariantsWithContext,
   shouldSkipCharPatchesDueToVariant,
+  onCharacterOrChatEntryChanged,
 } from '../manager/persona-variants.js';
 
 let hooksInitialized = false;
@@ -138,10 +139,11 @@ export function initTweakerHooks() {
 
   hooksInitialized = true;
 
-  // 0 刷新监听聊天/角色切换与设置变更：先完成专属人设版本自动替换/还原，再刷新所有 UI 状态
+  // 0 刷新监听聊天/角色切换与设置变更：先完成专属人设版本自动替换/还原，再刷新所有 UI 状态与进卡专属版本检测提示
   if (et.CHAT_CHANGED) {
     es.on(et.CHAT_CHANGED, () => {
       syncPersonaVariantsWithContext('chat-changed');
+      onCharacterOrChatEntryChanged();
       emitContextRefresh('chat-changed');
     });
   }
@@ -160,6 +162,7 @@ export function initTweakerHooks() {
   if (!et.CHAT_CHANGED && typeof globalThis.eventOn === 'function' && globalThis.tavern_events?.CHAT_CHANGED) {
     globalThis.eventOn(globalThis.tavern_events.CHAT_CHANGED, () => {
       syncPersonaVariantsWithContext('chat-changed');
+      onCharacterOrChatEntryChanged();
       emitContextRefresh('chat-changed');
     });
   }

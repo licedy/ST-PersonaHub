@@ -1,9 +1,13 @@
 /**
- * 原生 User Persona 面板 UI 增强与快捷入口挂载
- * 1. 在「用户设定描述」标题文字正前方注入「人设润色」一键直达按钮
- * 2. 在 #persona_description 正上方挂载「当前角色专属覆盖版 / 默认通用原版」实时状态胶囊条（支持 0 刷新一键暂停回原版、启用覆盖、存为当前角色专属版）
- * 3. 在原生 #user_avatar_block 上方注入轻量搜索、标签筛选、紧凑/卡片视图切换与工作台入口栏
- * 4. 在聊天输入框左侧扩展魔棒菜单 (#extensionsMenu) 与扩展设置面板 (#extensions_settings) 注入快捷入口
+ * 原生 User Persona 面板无损接管与快捷入口挂载控制器
+ *
+ * 1. 默认启用「方案 A · 无损完整接管」：
+ *    - 在酒馆原生 `#persona-management-block` 内挂载 `#phub-native-takeover-root`，并在 `#PersonaManagement` 添加 `.phub-drawer-takeover`；
+ *    - 原生 DOM 节点（如 `#avatar_upload_file` 裁切上传、`#persona_set_image_button`、`#persona_description`、`#lock_*`、`#personas_backup`）100% 保留在页面中，仅通过 CSS 隐藏原生旧排版，确保一切原生裁切弹窗与存储零兼容隐患；
+ *    - 支持一键点击「原生界面」临时切回酒馆原生布局，并在顶部提供「返回 Persona Hub 接管界面」一键切回条；
+ *    - 智能监听原生 `#user_avatar_block` 的头像列表增删/换头像变化（忽略描述文本改动，绝不打断打字光标），上传或裁切完头像自动同步刷新！
+ * 2. 当用户手动关闭完整接管或临时切回原生界面时，保留原有的原生面板轻量增强（人设润色按钮、专属覆盖胶囊条、快捷检索栏、设定微调折叠抽屉）。
+ * 3. 在聊天输入框左侧扩展魔棒菜单 (`#extensionsMenu`) 与扩展设置面板 (`#extensions_settings`) 注入快捷入口。
  */
 
 import {
@@ -19,11 +23,17 @@ import {
 import {
   getCurrentCharacterName,
   getNativePersonasSnapshot,
+  bumpAvatarThumbnailCache,
   notify,
 } from '../core/tavern-adapter.js';
 import {
   openPersonaHubModal,
   isAnyBackgroundTaskRunning,
+  isTemporaryNativeFallback,
+  setTemporaryNativeFallback,
+  mountInlinePersonaHubWorkspace,
+  refreshInlinePersonaHubWorkspace,
+  unmountInlinePersonaHubWorkspace,
 } from './manager-modal.js';
 import {
   resolvePersonaVariantState,
@@ -38,7 +48,87 @@ let nativeFilterTag = 'all';
 let nativeSearchText = '';
 let nativeCompactMode = false;
 let panelObserverBound = false;
+let avatarListObserverBound = false;
+let lastAvatarSignature = '';
 let remountTimer = null;
+let avatarRefreshTimer = null;
+
+function computeNativeAvatarSignature(avatarBlock) {
+  if (!avatarBlock) return '';
+  const cards = avatarBlock.querySelectorAll('.avatar-container');
+  const parts = [];
+  cards.forEach((card) => {
+    const id = card.getAttribute('data-avatar-id') || '';
+    const sel = card.classList.contains('selected') ? '1' : '0';
+    const imgSrc = card.querySelector('img')?.getAttribute('src') || '';
+    parts.push(`${id}:${sel}:${imgSrc}`);
+  });
+  return parts.join('|');
+}
+
+/**
+ * 同步酒馆原生 `#PersonaManagement` 抽屉的「完整接管 ⇄ 原生界面」状态
+ */
+export function syncNativeDrawerTakeover() {
+  if (typeof document === 'undefined') return false;
+  const drawer = document.getElementById('PersonaManagement');
+  const block = document.getElementById('persona-management-block') || drawer;
+  if (!drawer || !block) return false;
+
+  const settings = getSettings();
+  const tempFallback = isTemporaryNativeFallback();
+  const shouldTakeover = Boolean(settings.ui.takeoverNativePanel) && !tempFallback;
+
+  let takeoverRoot = document.getElementById('phub-native-takeover-root');
+  let returnBar = document.getElementById('phub-return-takeover-bar');
+
+  if (shouldTakeover) {
+    drawer.classList.add('phub-drawer-takeover');
+    block.classList.add('phub-block-takeover');
+    if (returnBar) returnBar.style.display = 'none';
+
+    if (!takeoverRoot) {
+      takeoverRoot = document.createElement('div');
+      takeoverRoot.id = 'phub-native-takeover-root';
+      takeoverRoot.className = 'phub-native-takeover-root';
+      block.insertBefore(takeoverRoot, block.firstChild);
+    }
+    takeoverRoot.style.display = '';
+    mountInlinePersonaHubWorkspace(takeoverRoot);
+    return true;
+  }
+
+  // 处于临时「原生界面」或用户关闭了完整接管
+  drawer.classList.remove('phub-drawer-takeover');
+  block.classList.remove('phub-block-takeover');
+  if (takeoverRoot) {
+    unmountInlinePersonaHubWorkspace();
+    takeoverRoot.style.display = 'none';
+  }
+
+  if (settings.ui.takeoverNativePanel && tempFallback) {
+    if (!returnBar) {
+      returnBar = document.createElement('div');
+      returnBar.id = 'phub-return-takeover-bar';
+      returnBar.className = 'phub-return-takeover-bar';
+      returnBar.innerHTML = `
+        <span>当前正在查看酒馆原生「用户设定」界面（适合排查原生控件或特殊设置）</span>
+        <button type="button" class="menu_button phub-native-mini-btn" data-act="return-phub">
+          <span class="fa-solid fa-rotate-left"></span> 返回人设管家接管界面
+        </button>
+      `;
+      returnBar.querySelector('[data-act="return-phub"]')?.addEventListener('click', () => {
+        setTemporaryNativeFallback(false);
+      });
+      drawer.insertBefore(returnBar, drawer.firstChild);
+    }
+    returnBar.style.display = '';
+  } else if (returnBar) {
+    returnBar.style.display = 'none';
+  }
+
+  return false;
+}
 
 function applyNativeAvatarFilter() {
   if (typeof document === 'undefined') return;
@@ -97,7 +187,7 @@ function applyNativeAvatarFilter() {
 }
 
 /**
- * 在原生「用户设定描述 / Persona Description」文字正前方插入「人设润色」快捷入口
+ * 在原生「用户设定描述 / Persona Description」文字正前方插入「人设润色」快捷入口（原生界面模式下可见）
  */
 export function mountPersonaDescriptionRefineShortcut() {
   if (typeof document === 'undefined') return;
@@ -129,7 +219,6 @@ export function mountPersonaDescriptionRefineShortcut() {
     openPersonaHubModal('weaver', 'refine');
   });
 
-  // 1. 优先在 #persona_description 附近精确查找包含「用户设定描述」或「Persona Description」的文本节点
   const searchScope = descTextarea?.parentElement || hostRoot;
   if (searchScope) {
     const walker = document.createTreeWalker(searchScope, NodeFilter.SHOW_TEXT);
@@ -154,7 +243,6 @@ export function mountPersonaDescriptionRefineShortcut() {
     }
   }
 
-  // 2. 查找标准 data-i18n 或 label[for="persona_description"]
   const i18nEl =
     hostRoot?.querySelector(
       '[data-i18n="Persona Description"], label[for="persona_description"]'
@@ -168,21 +256,19 @@ export function mountPersonaDescriptionRefineShortcut() {
     return;
   }
 
-  // 3. 向上检查 #persona_description 的前一个标题行兄弟元素
   if (descTextarea?.previousElementSibling) {
     const prev = descTextarea.previousElementSibling;
     prev.insertBefore(btn, prev.firstChild);
     return;
   }
 
-  // 4. 兜底插在 #persona_description 上方
   if (descTextarea) {
     descTextarea.insertAdjacentElement('beforebegin', btn);
   }
 }
 
 /**
- * 在原生 #persona_description 输入框正上方挂载「角色关联专属覆盖版本」实时状态与快捷切换条
+ * 在原生 #persona_description 输入框正上方挂载「角色关联专属覆盖版本」实时状态条（原生界面模式下可见）
  */
 export function mountNativeVariantStatusBanner() {
   if (typeof document === 'undefined') return;
@@ -418,9 +504,9 @@ export function mountExtensionsMenuTrigger() {
       </div>
       <div class="inline-drawer-content">
         <div class="phub-drawer-inner">
-          <div class="phub-muted">集成 User 多版本角色关联专属覆盖、AI 人设生成润色（支持柏宝箱共享渠道）与 0 刷新无损设定微调。</div>
+          <div class="phub-muted">无损接管用户设定面板（支持列表/头像双布局、三大原生锁定、单人设多版本角色专属覆盖、AI 人设生成润色与 0 刷新无损设定微调）。</div>
           <div class="phub-drawer-actions">
-            <button type="button" class="menu_button phub-native-btn" data-open="personas">人设库与专属版本</button>
+            <button type="button" class="menu_button phub-native-btn" data-open="personas">人设库与主控</button>
             <button type="button" class="menu_button phub-native-btn" data-open="weaver">AI 生成润色</button>
             <button type="button" class="menu_button phub-native-btn" data-open="tweaker">设定微调补丁</button>
             <button type="button" class="menu_button phub-native-btn" data-open="settings">渠道与设置</button>
@@ -437,6 +523,40 @@ export function mountExtensionsMenuTrigger() {
   }
 }
 
+function bindNativeAvatarListObserver() {
+  if (
+    avatarListObserverBound ||
+    typeof document === 'undefined' ||
+    typeof MutationObserver === 'undefined'
+  ) {
+    return;
+  }
+  const avatarBlock = document.getElementById('user_avatar_block');
+  if (!avatarBlock) return;
+
+  avatarListObserverBound = true;
+  lastAvatarSignature = computeNativeAvatarSignature(avatarBlock);
+
+  const observer = new MutationObserver(() => {
+    const nextSig = computeNativeAvatarSignature(avatarBlock);
+    if (nextSig === lastAvatarSignature) return;
+    lastAvatarSignature = nextSig;
+
+    clearTimeout(avatarRefreshTimer);
+    avatarRefreshTimer = setTimeout(() => {
+      bumpAvatarThumbnailCache();
+      refreshInlinePersonaHubWorkspace();
+    }, 120);
+  });
+
+  observer.observe(avatarBlock, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'src', 'data-avatar-id'],
+  });
+}
+
 function bindPersonaPanelObserver() {
   if (panelObserverBound || typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
     return;
@@ -447,7 +567,29 @@ function bindPersonaPanelObserver() {
   if (!target) return;
 
   panelObserverBound = true;
+
+  window.addEventListener(PHUB_STATE_CHANGED_EVENT, (ev) => {
+    const reason = ev?.detail?.reason;
+    if (reason === 'takeover-toggled' || reason === 'ensure-takeover-mounted') {
+      syncNativeDrawerTakeover();
+    }
+  });
+
   const observer = new MutationObserver(() => {
+    const settings = getSettings();
+    if (
+      settings.ui.takeoverNativePanel &&
+      !isTemporaryNativeFallback() &&
+      !document.getElementById('phub-native-takeover-root')
+    ) {
+      clearTimeout(remountTimer);
+      remountTimer = setTimeout(() => {
+        syncNativeDrawerTakeover();
+        bindNativeAvatarListObserver();
+      }, 100);
+      return;
+    }
+
     if (
       document.getElementById('phub-quick-refine-entry') &&
       document.getElementById('phub-native-variant-banner')
@@ -460,6 +602,7 @@ function bindPersonaPanelObserver() {
       mountNativeVariantStatusBanner();
       mountNativePersonaPanelEnhancer();
       mountNativeInlineTweakerDrawer((tab, subTab) => openPersonaHubModal(tab, subTab));
+      bindNativeAvatarListObserver();
     }, 120);
   });
   observer.observe(target, { childList: true, subtree: true });
@@ -467,9 +610,11 @@ function bindPersonaPanelObserver() {
 
 export function mountAllUiAnchors() {
   mountExtensionsMenuTrigger();
+  syncNativeDrawerTakeover();
   mountPersonaDescriptionRefineShortcut();
   mountNativeVariantStatusBanner();
   mountNativePersonaPanelEnhancer();
   mountNativeInlineTweakerDrawer((tab, subTab) => openPersonaHubModal(tab, subTab));
+  bindNativeAvatarListObserver();
   bindPersonaPanelObserver();
 }

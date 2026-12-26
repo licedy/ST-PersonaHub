@@ -131,11 +131,12 @@ export function createDefaultSettings() {
       },
     },
     ui: {
-      viewMode: 'card', // 'card' | 'compact'
+      viewMode: 'list', // 'list' (列表模式：头像+名字+备注/状态) | 'avatar' (纯头像模式：仅头像+名字)
       activeTag: 'all',
       theme: 'st', // 'st' | 'cozy' | 'night'
       modalOpacity: 96, // 80 - 100 (%) 不透明度兜底，防止透明美化看不清字
       lastTab: 'personas',
+      takeoverNativePanel: true, // 默认完整无损接管酒馆原生 #PersonaManagement 用户设定界面
       enhanceNativePanel: true,
       showTweakerDrawer: true,
     },
@@ -284,7 +285,7 @@ export function normalizeSettings(raw) {
       },
     },
     ui: {
-      viewMode: uiRaw.viewMode === 'compact' ? 'compact' : 'card',
+      viewMode: uiRaw.viewMode === 'avatar' ? 'avatar' : 'list',
       activeTag: typeof uiRaw.activeTag === 'string' && uiRaw.activeTag ? uiRaw.activeTag : 'all',
       theme:
         uiRaw.theme === 'cozy' || uiRaw.theme === 'night' || uiRaw.theme === 'st'
@@ -298,6 +299,7 @@ export function normalizeSettings(raw) {
         uiRaw.lastTab === 'personas'
           ? uiRaw.lastTab
           : 'personas',
+      takeoverNativePanel: uiRaw.takeoverNativePanel !== false,
       enhanceNativePanel: uiRaw.enhanceNativePanel !== false,
       showTweakerDrawer: uiRaw.showTweakerDrawer !== false,
     },
@@ -417,6 +419,22 @@ export function setPersonaMeta(avatarId, partial) {
     meta.variants = partial.variants.map(normalizePersonaVariant);
   }
   saveSettings('persona-meta');
+}
+
+export function removePersonaMeta(avatarId) {
+  const key = avatarId || '__default_persona__';
+  delete cachedSettings.personaMeta[key];
+  if (cachedSettings.variantChatOverrides && typeof cachedSettings.variantChatOverrides === 'object') {
+    for (const [chatKey, perAvatar] of Object.entries(cachedSettings.variantChatOverrides)) {
+      if (perAvatar && Object.prototype.hasOwnProperty.call(perAvatar, key)) {
+        delete perAvatar[key];
+        if (Object.keys(perAvatar).length === 0) {
+          delete cachedSettings.variantChatOverrides[chatKey];
+        }
+      }
+    }
+  }
+  saveSettings('persona-meta-removed');
 }
 
 export function getAllPersonaTags() {

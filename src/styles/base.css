@@ -1,6 +1,7 @@
 /* 自适应跟随酒馆美化主题变量、不透明度兜底弹窗骨架与通用表单控件 */
 
-.phub-modal-overlay {
+.phub-modal-overlay,
+.phub-native-takeover-root {
   --phub-bg: rgba(27, 29, 36, 0.96);
   --phub-header-bg: rgba(18, 20, 26, 0.95);
   --phub-surface: rgba(255, 255, 255, 0.055);
@@ -15,7 +16,9 @@
   --phub-danger: #d9383a;
   --phub-danger-ink: #ff8a8a;
   --phub-danger-bg: rgba(217, 56, 58, 0.14);
+}
 
+.phub-modal-overlay {
   position: fixed;
   inset: 0;
   z-index: 31000;
@@ -28,14 +31,19 @@
   box-sizing: border-box;
 }
 
-.phub-modal-overlay[data-color-mode="light"] {
+.phub-modal-overlay[data-color-mode="light"],
+.phub-native-takeover-root[data-color-mode="light"] {
   --phub-danger: #c62828;
   --phub-danger-ink: #b71c1c;
   --phub-danger-bg: rgba(198, 40, 40, 0.11);
+}
+
+.phub-modal-overlay[data-color-mode="light"] {
   background: rgba(25, 22, 30, 0.42);
 }
 
-.phub-modal-overlay[data-theme="cozy"] {
+.phub-modal-overlay[data-theme="cozy"],
+.phub-native-takeover-root[data-theme="cozy"] {
   --phub-bg: rgba(38, 32, 27, 0.96);
   --phub-header-bg: rgba(31, 26, 22, 0.96);
   --phub-surface: rgba(255, 240, 225, 0.06);
@@ -49,7 +57,8 @@
   --phub-accent-bg: rgba(224, 159, 103, 0.18);
 }
 
-.phub-modal-overlay[data-theme="night"] {
+.phub-modal-overlay[data-theme="night"],
+.phub-native-takeover-root[data-theme="night"] {
   --phub-bg: rgba(17, 21, 32, 0.96);
   --phub-header-bg: rgba(13, 16, 25, 0.96);
   --phub-surface: rgba(180, 205, 255, 0.06);
@@ -63,9 +72,13 @@
   --phub-accent-bg: rgba(104, 157, 246, 0.18);
 }
 
+.phub-num {
+  font-variant-numeric: tabular-nums;
+}
+
 .phub-modal-dialog {
-  width: min(960px, 100%);
-  max-height: min(88vh, 860px);
+  width: min(1020px, 100%);
+  max-height: min(89vh, 870px);
   background: var(--phub-bg);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -82,7 +95,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 18px;
+  padding: 13px 18px;
   border-bottom: 1px solid var(--phub-border);
   background: var(--phub-header-bg);
 }
@@ -94,13 +107,13 @@
 }
 
 .phub-brand-icon {
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   color: var(--phub-accent-ink);
 }
 
 .phub-brand-title {
   font-weight: 700;
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   color: var(--phub-text);
   display: flex;
   align-items: center;
@@ -108,13 +121,13 @@
 }
 
 .phub-brand-sub {
-  font-size: 0.79rem;
+  font-size: 0.78rem;
   color: var(--phub-muted);
   margin-top: 2px;
 }
 
 .phub-ver-tag {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 600;
   padding: 1px 7px;
   border-radius: 4px;
@@ -144,7 +157,7 @@
 .phub-main-tabs {
   display: flex;
   gap: 4px;
-  padding: 8px 16px 0;
+  padding: 6px 14px 0;
   border-bottom: 1px solid var(--phub-border);
   background: var(--phub-surface);
   overflow-x: auto;
@@ -152,18 +165,19 @@
 }
 
 .phub-main-tab {
-  padding: 9px 14px;
+  padding: 8px 13px;
   border: 1px solid transparent;
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--phub-muted);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   border-radius: 6px 6px 0 0;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -179,8 +193,41 @@
   background: var(--phub-accent-bg);
 }
 
+.phub-tab-mob-only,
+.phub-lbl-mob {
+  display: none !important;
+}
+
+@media (max-width: 760px) {
+  .phub-tab-desk-only,
+  .phub-lbl-desk {
+    display: none !important;
+  }
+
+  .phub-tab-mob-only {
+    display: inline-flex !important;
+  }
+
+  .phub-lbl-mob {
+    display: inline !important;
+  }
+
+  .phub-main-tabs {
+    padding: 4px 6px 0;
+    gap: 2px;
+  }
+
+  .phub-main-tab {
+    flex: 1;
+    justify-content: center;
+    min-height: 40px;
+    padding: 7px 5px;
+    font-size: 0.8rem;
+  }
+}
+
 .phub-modal-body {
-  padding: 16px 18px;
+  padding: 14px 16px;
   overflow-y: auto;
   flex: 1;
   color: var(--phub-text);

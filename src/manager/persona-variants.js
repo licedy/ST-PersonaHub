@@ -19,6 +19,7 @@ import {
   getCurrentChatCompositeKey,
   getNativePersonasSnapshot,
   writeActivePersonaDescription,
+  notify,
 } from '../core/tavern-adapter.js';
 import {
   getSettings,
@@ -26,12 +27,17 @@ import {
   getPersonaMeta,
   normalizePersonaVariant,
 } from '../core/storage.js';
+import { applyAdaptiveThemeVars } from '../core/theme-sync.js';
 
 export const CHAT_OVERRIDE_FORCE_BASE = '__BASE__';
 const DEFAULT_SINGLE_PERSONA_KEY = '__default_persona__';
+const ENTRY_PROMPT_DOM_ID = 'phub-variant-entry-prompt';
 
 let isInternalSyncing = false;
 let nativeWatchersBound = false;
+let entryPromptTimer = null;
+let lastCheckedEntryChar = '';
+let lastCheckedEntryPersona = '';
 
 export function normalizePersonaKey(avatarId) {
   return typeof avatarId === 'string' && avatarId.trim()
@@ -470,6 +476,160 @@ export function promoteVariantToUniversalBase(avatarId, variantId) {
   }
   saveSettings('promote-variant-to-base');
   return true;
+}
+
+function escapePromptHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function dismissCharacterEntryVariantPrompt() {
+  if (typeof document === 'undefined') return;
+  document.getElementById(ENTRY_PROMPT_DOM_ID)?.remove();
+}
+
+function showEnableVariantEntryPrompt({
+  personaKey,
+  personaName,
+  charName,
+  variant,
+  isChatForcedBase = false,
+}) {
+  if (typeof document === 'undefined' || !variant) return;
+  dismissCharacterEntryVariantPrompt();
+
+  const card = document.createElement('div');
+  card.id = ENTRY_PROMPT_DOM_ID;
+  card.className = 'phub-entry-prompt-card';
+  applyAdaptiveThemeVars(card, getSettings().ui || {});
+
+  const reasonHint = isChatForcedBase
+    ? '（当前聊天此前已临时锁定使用通用原版）'
+    : '（当前处于暂停未启用状态）';
+
+  card.innerHTML = `
+    <div class="phub-entry-prompt-head">
+      <div>
+        <div class="phub-entry-prompt-title">检测到未启用的角色专属版本</div>
+        <div class="phub-entry-prompt-body" style="margin-top:4px;">
+          当前人设「<strong>${escapePromptHtml(personaName)}</strong>」下存有「<strong>${escapePromptHtml(charName)}</strong>」的专属版本「<strong>${escapePromptHtml(variant.name)}</strong>」${escapePromptHtml(reasonHint)}，是否立即启用？
+        </div>
+      </div>
+      <button type="button" class="phub-entry-prompt-close" data-ep-act="dismiss" title="关闭提示并保持原版">
+        <span class="fa-solid fa-xmark"></span>
+      </button>
+    </div>
+    <div class="phub-entry-prompt-actions">
+      <button type="button" class="phub-entry-prompt-btn" data-ep-act="dismiss">暂不启用</button>
+      <button type="button" class="phub-entry-prompt-btn is-primary" data-ep-act="enable">
+        <span class="fa-solid fa-check"></span> 立即启用专属版
+      </button>
+    </div>
+  `;
+
+  card.querySelectorAll('[data-ep-act="dismiss"]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dismissCharacterEntryVariantPrompt();
+    });
+  });
+
+  card.querySelector('[data-ep-act="enable"]')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!variant.enabled) {
+      togglePersonaVariantEnabled(personaKey, variant.id, true);
+    }
+    if (getChatVariantOverrideValue(personaKey) === CHAT_OVERRIDE_FORCE_BASE) {
+      setChatVariantOverride(personaKey, '');
+    }
+    syncPersonaVariantsWithContext('entry-prompt-enable');
+    dismissCharacterEntryVariantPrompt();
+    notify(
+      'success',
+      `已启用「${personaName}」的角色专属版本：${variant.name}`
+    );
+  });
+
+  document.body.appendChild(card);
+}
+
+/**
+ * 进入角色卡时的专属版本精准检测与提示：
+ * 1. 严格仅检测【进卡时实际使用的当前 User 人设】（若在 User A 存了该卡专属版，但进卡时用的是无该卡专属版的 User B，则静默不提示）；
+ * 2. 当前使用的 User 无该角色卡专属版本 ➜ 静默不提示；
+ * 3. 当前使用的 User 有该角色卡专属版本且已启用 ➜ 轻提示“已启用专属版本”；
+ * 4. 当前使用的 User 有该角色卡专属版本但未启用 ➜ 弹出非阻塞询问条提示“是否启用专属版本”。
+ */
+export function onCharacterOrChatEntryChanged() {
+  const immediateChar = getCurrentCharacterName();
+  if (immediateChar !== lastCheckedEntryChar) {
+    dismissCharacterEntryVariantPrompt();
+  }
+
+  if (entryPromptTimer) {
+    clearTimeout(entryPromptTimer);
+    entryPromptTimer = null;
+  }
+
+  // 延迟 180ms 等待酒馆原生角色绑定人设 / 聊天锁定人设（如从 User A 自动切到 User B）彻底落定后再检查
+  entryPromptTimer = setTimeout(() => {
+    entryPromptTimer = null;
+    const snap = getNativePersonasSnapshot();
+    const vState = syncPersonaVariantsWithContext('chat-entry-settled');
+    const charName = vState.charName;
+
+    if (!charName) {
+      lastCheckedEntryChar = '';
+      lastCheckedEntryPersona = '';
+      dismissCharacterEntryVariantPrompt();
+      return;
+    }
+
+    // 同一张角色卡且当前使用的 User 未发生变化（如卡内新建对话或重刷同一对话）时不重复打扰
+    if (charName === lastCheckedEntryChar && vState.personaKey === lastCheckedEntryPersona) {
+      return;
+    }
+
+    lastCheckedEntryChar = charName;
+    lastCheckedEntryPersona = vState.personaKey;
+
+    const boundVariantsForThisUser = Array.isArray(vState.allBoundToCurrentChar)
+      ? vState.allBoundToCurrentChar
+      : [];
+
+    // 情况 A：当前使用的 User 下已经生效了专属版本（角色关联命中或当前聊天锁定）
+    if (vState.mode === 'variant' && vState.activeVariant) {
+      dismissCharacterEntryVariantPrompt();
+      notify(
+        'success',
+        `已启用专属版本「${vState.activeVariant.name}」（当前人设：${snap.activeName}）`
+      );
+      return;
+    }
+
+    // 情况 B：当前使用的 User 下没有任何关联当前角色卡的专属版本（即使其他未激活 User 存过）➜ 完全静默不提示
+    if (boundVariantsForThisUser.length === 0) {
+      dismissCharacterEntryVariantPrompt();
+      return;
+    }
+
+    // 情况 C：当前使用的 User 下存在当前角色卡的专属版本，但处于未启用状态（已暂停或当前聊天被锁回原版）➜ 询问是否启用
+    const candidateVariant = vState.pausedBoundVariant || boundVariantsForThisUser[0];
+    if (candidateVariant) {
+      showEnableVariantEntryPrompt({
+        personaKey: vState.personaKey,
+        personaName: snap.activeName,
+        charName,
+        variant: candidateVariant,
+        isChatForcedBase: vState.reason === 'chat-forced-base',
+      });
+    }
+  }, 180);
 }
 
 /**

@@ -1,10 +1,9 @@
 /**
- * Persona Hub (User人设管家) 统一四合一工作台弹窗
- * 页签：
- * 1. 人设库管理（单人设多版本·角色关联专属覆盖管理、分组标签、搜索、大卡片/紧凑视图、角色/聊天绑定角标、快速切换与编辑）
- * 2. AI 生成与润色（剧情/角色卡/开场白/世界书参考源勾选 + 从零生成 / 深度润色扩写 + 分块 Diff 对比合并 + 结果多轮追加调整 + 存为角色专属覆盖版 + 后台继续生成 + 草稿箱 + 世界书同步）
- * 3. 设定微调补丁（角色级/聊天级无损补丁 + 专属版自动防冲突跳过提示 + 常用条目库 + AI 角色世界观适配补丁）
- * 4. 渠道与设置（跟随主 API / 柏宝箱·柏宝书共享渠道 baibai_api_channels / 内置独立副 API）
+ * Persona Hub (User人设管家) 统一四合一工作台（支持「无损接管酒馆原生 #PersonaManagement 抽屉」与「独立防误关弹窗」双挂载模式）
+ *
+ * 顶层翻页架构：
+ * - 电脑端宽屏（4 页签）：人设库与主控 (N) | AI 生成与润色 | 设定微调补丁 | 渠道与设置
+ * - 360px 手机端（5 单行大触控页签）：当前 | 人设库 | AI 润色 | 微调 | 设置
  */
 
 import {
@@ -15,22 +14,17 @@ import {
 } from '../constants.js';
 import {
   getNativePersonasSnapshot,
-  selectNativePersona,
-  createOrDuplicateNativePersona,
   getCurrentCharacterName,
-  getCurrentChatCompositeKey,
-  listAllCharacterNames,
   getFullCharacterInfoText,
   getCharacterGreetingsList,
   getRecentChatHistoryText,
+  triggerNativePersonasBackup,
+  triggerNativePersonasRestore,
   notify,
 } from '../core/tavern-adapter.js';
 import {
   getSettings,
   saveSettings,
-  getPersonaMeta,
-  setPersonaMeta,
-  getAllPersonaTags,
   addWeaverDraft,
   removeWeaverDraft,
   normalizePersonaVariant,
@@ -70,45 +64,49 @@ import {
   escapeHtml,
 } from '../tweaker/tweaker-ui.js';
 import {
-  CHAT_OVERRIDE_FORCE_BASE,
   normalizePersonaKey,
   getUniversalBaseDescription,
-  getChatVariantOverrideValue,
-  setChatVariantOverride,
   resolvePersonaVariantState,
   updateUniversalBaseDescription,
-  upsertPersonaVariant,
   saveForCurrentCharacterVariant,
-  togglePersonaVariantEnabled,
-  deletePersonaVariant,
-  promoteVariantToUniversalBase,
 } from './persona-variants.js';
+import { renderPersonasStudioTab } from './personas-tab.js';
 import { applyAdaptiveThemeVars } from '../core/theme-sync.js';
 
 let activeModalEl = null;
 let activeModalHooks = null;
+let activeInlineEl = null;
+let activeInlineHooks = null;
 let sessionHydrated = false;
 
 /**
- * 模块级常驻工作台会话状态（关闭弹窗不丢失编辑内容，不中断后台流式生成任务）
+ * 模块级常驻工作台会话状态（切换抽屉或关闭弹窗不丢失已填内容，不中断后台流式生成任务）
  */
 const hubSession = {
   tab: 'personas', // 'personas' | 'weaver' | 'tweaker' | 'settings'
   tweakerSubTab: '',
-  // Personas tab & Variant Manager
+  // 方案 A · 人设库与当前主控台双端状态
+  mobilePersonasSub: 'library', // 'library' | 'current' (<=760px 手机端解耦子页)
+  mobileSheetAvatarId: '',
   searchQuery: '',
-  editingAvatarId: null,
-  editingDescText: '',
-  editingTagsText: '',
-  editingNoteText: '',
   creatingPersona: false,
   newPersonaName: '',
+  newPersonaNote: '',
+  newPersonaTags: '',
   newPersonaDesc: '',
+  renamingAvatarId: '',
+  renameDraftText: '',
+  editingMetaAvatarId: '',
+  noteDraftText: '',
+  tagsDraftText: '',
+  confirmDeleteAvatarId: '',
+  showNativeAdvanced: false,
   managingVariantsKey: '',
   editingVariantDraft: null,
   variantCharSearch: '',
   manualCharInput: '',
   confirmVariantActionKey: '',
+  temporaryNativeFallback: false,
   // Weaver tab
   weaverMode: 'generate', // 'generate' | 'refine'
   weaverInput: '',
@@ -144,6 +142,19 @@ export function isAnyBackgroundTaskRunning() {
   return hubSession.weaverLoading || isTweakerAiRunning();
 }
 
+export function isTemporaryNativeFallback() {
+  return Boolean(hubSession.temporaryNativeFallback);
+}
+
+export function setTemporaryNativeFallback(val) {
+  hubSession.temporaryNativeFallback = Boolean(val);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'takeover-toggled' } })
+    );
+  }
+}
+
 function hydrateSessionIfNeeded() {
   const settings = getSettings();
   if (!sessionHydrated) {
@@ -165,6 +176,18 @@ function persistWeaverDraftState() {
   settings.weaver.lastFollowUpPrompt = hubSession.weaverFollowUpInput;
   settings.weaver.lastBase = hubSession.weaverBaseForDiff;
   settings.weaver.lastOutput = hubSession.weaverOutput;
+}
+
+function notifyAllWorkspaceHooks(method, payload) {
+  activeModalHooks?.[method]?.(payload);
+  activeInlineHooks?.[method]?.(payload);
+}
+
+function isInlineWorkspaceVisible() {
+  if (!activeInlineEl || !activeInlineEl.isConnected) return false;
+  const drawer = document.getElementById('PersonaManagement');
+  if (drawer && drawer.classList.contains('closedDrawer')) return false;
+  return activeInlineEl.offsetParent !== null;
 }
 
 /**
@@ -273,7 +296,7 @@ async function collectSelectedContextSources() {
 }
 
 /**
- * 模块级后台 AI 生成 / 润色 / 追加调整执行器（关闭弹窗不会中断请求）
+ * 模块级后台 AI 生成 / 润色 / 追加调整执行器（收起抽屉或关闭弹窗不会中断请求）
  */
 function startWeaverBackgroundTask(taskKind) {
   if (hubSession.weaverLoading) return;
@@ -282,7 +305,6 @@ function startWeaverBackgroundTask(taskKind) {
   const charName = getCurrentCharacterName();
   const prevOutputSnapshot = hubSession.weaverOutput;
 
-  // 先做前置校验，避免进入 loading 后立即报错清空已有结果
   if (taskKind === 'refine' && !hubSession.weaverBaseForDiff.trim()) {
     notify('warning', '待润色的原始人设底稿为空，请先填写或点击上方读取人设底稿');
     return;
@@ -304,7 +326,6 @@ function startWeaverBackgroundTask(taskKind) {
   hubSession.weaverTaskKind = taskKind;
 
   if (taskKind === 'followup') {
-    // 追加调整前先将上一版结果固化为对比基准
     hubSession.weaverBaseForDiff = prevOutputSnapshot;
   } else {
     hubSession.weaverOutput = '';
@@ -317,7 +338,7 @@ function startWeaverBackgroundTask(taskKind) {
   window.dispatchEvent(
     new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'bg-task-status' } })
   );
-  activeModalHooks?.onFullRender?.();
+  notifyAllWorkspaceHooks('onFullRender');
 
   (async () => {
     let streamedAny = false;
@@ -328,7 +349,7 @@ function startWeaverBackgroundTask(taskKind) {
         streamedAny = true;
         hubSession.weaverOutput = full;
         settings.weaver.lastOutput = full;
-        activeModalHooks?.onStreamDelta?.(full);
+        notifyAllWorkspaceHooks('onStreamDelta', full);
       };
 
       let result = '';
@@ -385,11 +406,11 @@ function startWeaverBackgroundTask(taskKind) {
       persistWeaverDraftState();
       saveSettings('weaver-task-done');
 
-      const modalOpen = Boolean(activeModalEl);
-      if (!modalOpen) {
+      const visibleNow = Boolean(activeModalEl) || isInlineWorkspaceVisible();
+      if (!visibleNow) {
         notify(
           'success',
-          `后台 AI 人设${draftTag}已完成（已自动备份至草稿箱），打开「人设管家」即可查看`
+          `后台 AI 人设${draftTag}已完成（已自动备份至草稿箱），打开「用户设定」即可查看`
         );
       } else {
         notify(
@@ -420,21 +441,16 @@ function startWeaverBackgroundTask(taskKind) {
       window.dispatchEvent(
         new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'bg-task-status' } })
       );
-      activeModalHooks?.onFullRender?.();
+      notifyAllWorkspaceHooks('onFullRender');
     }
   })();
 }
 
-export function openPersonaHubModal(initialTab = '', subOption = '') {
-  if (typeof document === 'undefined') return;
+/**
+ * 应用跳转路由参数至全局工作台会话
+ */
+function applyNavigationIntent(initialTab = '', subOption = '') {
   hydrateSessionIfNeeded();
-
-  if (activeModalEl) {
-    activeModalEl.remove();
-    activeModalEl = null;
-    activeModalHooks = null;
-  }
-
   const state = hubSession;
   const settings = getSettings();
 
@@ -445,25 +461,30 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
 
   if (initialTab === 'tweaker' && subOption) {
     state.tweakerSubTab = subOption;
-  } else {
+  } else if (initialTab) {
     state.tweakerSubTab = '';
   }
 
-  if (initialTab === 'personas' && typeof subOption === 'string' && subOption.startsWith('variants:')) {
-    const rawKey = subOption.slice('variants:'.length);
-    state.managingVariantsKey = normalizePersonaKey(
-      rawKey || getNativePersonasSnapshot().activeAvatar
-    );
-    state.editingVariantDraft = null;
-    state.confirmVariantActionKey = '';
-    state.editingAvatarId = null;
-    state.creatingPersona = false;
+  if (initialTab === 'personas') {
+    if (typeof subOption === 'string' && subOption.startsWith('variants:')) {
+      const rawKey = subOption.slice('variants:'.length);
+      state.managingVariantsKey = normalizePersonaKey(
+        rawKey || getNativePersonasSnapshot().activeAvatar
+      );
+      state.editingVariantDraft = null;
+      state.confirmVariantActionKey = '';
+      state.creatingPersona = false;
+      state.mobilePersonasSub = 'current';
+    } else if (subOption === 'current') {
+      state.mobilePersonasSub = 'current';
+    } else if (subOption === 'library') {
+      state.mobilePersonasSub = 'library';
+    }
   }
 
   if (initialTab === 'weaver' && subOption === 'refine') {
     state.weaverMode = 'refine';
     settings.weaver.lastMode = 'refine';
-    // 若当前不在生成中且底稿为空，自动载入当前激活人设文本
     if (!state.weaverLoading && !state.weaverBaseForDiff.trim()) {
       state.weaverBaseForDiff = getNativePersonasSnapshot().activeDescription || '';
     }
@@ -472,7 +493,25 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
     settings.weaver.lastMode = 'generate';
   }
 
-  // 检测角色是否切换，若切换了角色则刷新当前绑定世界书与默认开场白匹配
+  const curCharName = getCurrentCharacterName();
+  if (curCharName !== state.lastSeenCharKey) {
+    state.lastSeenCharKey = curCharName;
+    state.boundWorldBooks = getContextBoundWorldBooks();
+    const { activeSwipeIndex } = getCharacterGreetingsList();
+    settings.weaver.selectedGreetingIdx = activeSwipeIndex;
+  } else if (state.boundWorldBooks.length === 0) {
+    state.boundWorldBooks = getContextBoundWorldBooks();
+  }
+}
+
+/**
+ * 核心工作台视图挂载引擎（供「原生抽屉内嵌接管」与「独立防误关弹窗」100% 共享业务与交互）
+ */
+function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } = {}) {
+  hydrateSessionIfNeeded();
+  const state = hubSession;
+  const settings = getSettings();
+
   const curCharName = getCurrentCharacterName();
   if (curCharName !== state.lastSeenCharKey) {
     state.lastSeenCharKey = curCharName;
@@ -483,118 +522,53 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
     state.boundWorldBooks = getContextBoundWorldBooks();
   }
 
-  const overlay = document.createElement('div');
-  overlay.className = 'phub-modal-overlay';
-  overlay.dataset.theme = settings.ui.theme || 'st';
-  activeModalEl = overlay;
-
-  // 防误触保护：点击弹窗外部遮罩区域绝不关闭窗口（仅允许点击右上角 × 关闭），同时阻止事件冒泡以免误收起酒馆底层抽屉
-  overlay.addEventListener('mousedown', (e) => {
-    if (e.target === overlay) {
-      e.stopPropagation();
-    }
-  });
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) {
-      e.stopPropagation();
-    }
-  });
-
   let tweakerInstance = null;
+  let destroyed = false;
 
   function syncDomInputsBeforeUnmount() {
-    // Personas & Variant Manager 输入状态保护
-    const newNameIn = overlay.querySelector('#phub-new-persona-name');
+    if (!hostEl || !hostEl.isConnected) return;
+
+    const newNameIn = hostEl.querySelector('#phub-new-persona-name');
     if (newNameIn) state.newPersonaName = newNameIn.value;
-    const newDescTa = overlay.querySelector('#phub-new-persona-desc');
+    const newNoteIn = hostEl.querySelector('#phub-new-persona-note');
+    if (newNoteIn) state.newPersonaNote = newNoteIn.value;
+    const newTagsIn = hostEl.querySelector('#phub-new-persona-tags');
+    if (newTagsIn) state.newPersonaTags = newTagsIn.value;
+    const newDescTa = hostEl.querySelector('#phub-new-persona-desc');
     if (newDescTa) state.newPersonaDesc = newDescTa.value;
-    const editTagsIn = overlay.querySelector('#phub-edit-tags');
-    if (editTagsIn) state.editingTagsText = editTagsIn.value;
-    const editNoteIn = overlay.querySelector('#phub-edit-note');
-    if (editNoteIn) state.editingNoteText = editNoteIn.value;
-    const editDescTa = overlay.querySelector('#phub-edit-desc');
-    if (editDescTa) state.editingDescText = editDescTa.value;
+
+    const renameIn = hostEl.querySelector('#phub-inline-rename-input');
+    if (renameIn) state.renameDraftText = renameIn.value;
+    const noteIn = hostEl.querySelector('#phub-inline-note-input');
+    if (noteIn) state.noteDraftText = noteIn.value;
+    const tagsIn = hostEl.querySelector('#phub-inline-tags-input');
+    if (tagsIn) state.tagsDraftText = tagsIn.value;
 
     if (state.editingVariantDraft) {
-      const varNameIn = overlay.querySelector('#phub-var-name');
+      const varNameIn = hostEl.querySelector('#phub-var-name');
       if (varNameIn) state.editingVariantDraft.name = varNameIn.value;
-      const varDescTa = overlay.querySelector('#phub-var-desc');
+      const varDescTa = hostEl.querySelector('#phub-var-desc');
       if (varDescTa) state.editingVariantDraft.description = varDescTa.value;
-      const varEnabledChk = overlay.querySelector('#phub-var-enabled');
+      const varEnabledChk = hostEl.querySelector('#phub-var-enabled');
       if (varEnabledChk) state.editingVariantDraft.enabled = varEnabledChk.checked;
-      const varSkipChk = overlay.querySelector('#phub-var-skip-patches');
+      const varSkipChk = hostEl.querySelector('#phub-var-skip-patches');
       if (varSkipChk) state.editingVariantDraft.skipCharPatches = varSkipChk.checked;
-      const varManualCharIn = overlay.querySelector('#phub-var-manual-char');
+      const varManualCharIn = hostEl.querySelector('#phub-var-manual-char');
       if (varManualCharIn) state.manualCharInput = varManualCharIn.value;
     }
 
-    // Weaver 输入状态保护
-    const promptTa = overlay.querySelector('#phub-weaver-prompt');
+    const promptTa = hostEl.querySelector('#phub-weaver-prompt');
     if (promptTa) state.weaverInput = promptTa.value;
-    const baseTa = overlay.querySelector('#phub-weaver-base');
+    const baseTa = hostEl.querySelector('#phub-weaver-base');
     if (baseTa) state.weaverBaseForDiff = baseTa.value;
-    const outTa = overlay.querySelector('#phub-weaver-output');
+    const outTa = hostEl.querySelector('#phub-weaver-output');
     if (outTa && !state.weaverLoading) state.weaverOutput = outTa.value;
-    const followTa = overlay.querySelector('#phub-weaver-followup');
+    const followTa = hostEl.querySelector('#phub-weaver-followup');
     if (followTa) state.weaverFollowUpInput = followTa.value;
-    const tplTa = overlay.querySelector('#phub-weaver-template');
+    const tplTa = hostEl.querySelector('#phub-weaver-template');
     if (tplTa && tplTa.value.trim()) settings.weaver.template = tplTa.value;
     persistWeaverDraftState();
   }
-
-  function closeModal() {
-    // 重要：关闭弹窗仅自动保存输入状态并卸载视图，绝不中断后台正在运行的 AI 生成任务！
-    syncDomInputsBeforeUnmount();
-    saveSettings('modal-close-autosave');
-    tweakerInstance?.unmount?.();
-    tweakerInstance = null;
-    window.removeEventListener(PHUB_STATE_CHANGED_EVENT, handleExternalStateChange);
-    if (activeModalEl === overlay) {
-      activeModalEl = null;
-      activeModalHooks = null;
-    }
-    overlay.remove();
-    if (state.weaverLoading || isTweakerAiRunning()) {
-      notify('info', 'AI 任务正在后台继续生成，完成后会自动通知并保存结果');
-    }
-  }
-
-  activeModalHooks = {
-    onFullRender: () => {
-      if (activeModalEl === overlay) render();
-    },
-    onStreamDelta: (fullText) => {
-      if (activeModalEl !== overlay || state.tab !== 'weaver') return;
-      const ta = overlay.querySelector('#phub-weaver-output');
-      if (ta) {
-        ta.value = fullText;
-        ta.scrollTop = ta.scrollHeight;
-      }
-      const cnt = overlay.querySelector('#phub-weaver-charcount');
-      if (cnt) cnt.textContent = `${fullText.length} 字`;
-    },
-  };
-
-  function handleExternalStateChange(e) {
-    const reason = e?.detail?.reason;
-    if (reason === 'shared-channels-sync' && state.tab === 'settings') {
-      render();
-    } else if (reason === 'chat-changed' || reason === 'variant-avatar-switched') {
-      state.boundWorldBooks = getContextBoundWorldBooks();
-      const { activeSwipeIndex } = getCharacterGreetingsList();
-      getSettings().weaver.selectedGreetingIdx = activeSwipeIndex;
-      if (state.tab === 'tweaker' || state.tab === 'weaver' || state.tab === 'personas') {
-        syncDomInputsBeforeUnmount();
-        render();
-      }
-    } else if (reason === 'bg-task-status') {
-      const badgeHost = overlay.querySelector('#phub-header-bg-status');
-      if (badgeHost) {
-        badgeHost.innerHTML = renderHeaderBgTaskBadge();
-      }
-    }
-  }
-  window.addEventListener(PHUB_STATE_CHANGED_EVENT, handleExternalStateChange);
 
   async function refreshWorldBooksAndEntries() {
     try {
@@ -606,7 +580,7 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
       }
       const refBooks = getActiveReferenceWorldBooks();
       await Promise.all(refBooks.map((b) => ensureWorldBookEntriesLoaded(b.name)));
-      if (activeModalEl === overlay && state.tab === 'weaver') {
+      if (!destroyed && hostEl.isConnected && state.tab === 'weaver') {
         renderBodyOnly();
       }
     } catch {
@@ -618,69 +592,156 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
     if (state.weaverLoading) {
       const label =
         state.weaverTaskKind === 'followup'
-          ? '后台正在追加调整人设...'
+          ? '正在追加调整...'
           : state.weaverTaskKind === 'refine'
-            ? '后台正在润色扩写人设...'
-            : '后台正在生成人设...';
+            ? '正在润色扩写...'
+            : '正在生成人设...';
       return `<span class="phub-bg-task-pill"><span class="fa-solid fa-spinner fa-spin"></span> ${escapeHtml(label)}</span>`;
     }
     if (isTweakerAiRunning()) {
-      return `<span class="phub-bg-task-pill"><span class="fa-solid fa-spinner fa-spin"></span> 后台正在生成世界观微调补丁...</span>`;
+      return `<span class="phub-bg-task-pill"><span class="fa-solid fa-spinner fa-spin"></span> 正在生成微调补丁...</span>`;
     }
     return '';
   }
 
+  function renderNavTabsHtml(snap) {
+    const mobileSub = state.mobilePersonasSub === 'current' ? 'current' : 'library';
+    return `
+      <nav class="phub-main-tabs" aria-label="人设工作台分页">
+        <button type="button" class="phub-main-tab phub-tab-desk-only ${state.tab === 'personas' ? 'active' : ''}" data-tab="personas">
+          <span>人设库与主控</span>
+          <span class="phub-num">(${snap.items.length})</span>
+        </button>
+
+        <button type="button" class="phub-main-tab phub-tab-mob-only ${state.tab === 'personas' && mobileSub === 'current' ? 'active' : ''}" data-tab="personas" data-msub="current">
+          <span>当前</span>
+        </button>
+        <button type="button" class="phub-main-tab phub-tab-mob-only ${state.tab === 'personas' && mobileSub !== 'current' ? 'active' : ''}" data-tab="personas" data-msub="library">
+          <span>人设库</span>
+        </button>
+
+        <button type="button" class="phub-main-tab ${state.tab === 'weaver' ? 'active' : ''}" data-tab="weaver">
+          ${state.weaverLoading ? '<span class="fa-solid fa-spinner fa-spin"></span>' : ''}
+          <span class="phub-lbl-desk">AI 生成与润色</span>
+          <span class="phub-lbl-mob">AI 润色</span>
+        </button>
+
+        <button type="button" class="phub-main-tab ${state.tab === 'tweaker' ? 'active' : ''}" data-tab="tweaker">
+          ${isTweakerAiRunning() ? '<span class="fa-solid fa-spinner fa-spin"></span>' : ''}
+          <span class="phub-lbl-desk">设定微调补丁</span>
+          <span class="phub-lbl-mob">微调</span>
+        </button>
+
+        <button type="button" class="phub-main-tab ${state.tab === 'settings' ? 'active' : ''}" data-tab="settings">
+          <span class="phub-lbl-desk">渠道与设置</span>
+          <span class="phub-lbl-mob">设置</span>
+        </button>
+      </nav>
+    `;
+  }
+
   function render() {
+    if (destroyed || !hostEl.isConnected) return;
     const curSettings = getSettings();
-    applyAdaptiveThemeVars(overlay, curSettings.ui);
+    hostEl.dataset.theme = curSettings.ui.theme || 'st';
+    applyAdaptiveThemeVars(hostEl, curSettings.ui);
+
+    const snap = getNativePersonasSnapshot();
+    const activeVarState = resolvePersonaVariantState(snap.activeAvatar, snap);
+    const isVariantLive = activeVarState.mode === 'variant' && Boolean(activeVarState.activeVariant);
     const apiSummary = resolveActiveApiSummary();
 
-    overlay.innerHTML = `
-      <div class="phub-modal-dialog" role="dialog" aria-modal="true">
-        <header class="phub-modal-header">
-          <div class="phub-brand">
-            <span class="fa-solid fa-id-card-clip phub-brand-icon"></span>
-            <div>
-              <div class="phub-brand-title">
-                ${escapeHtml(PLUGIN_DISPLAY_NAME)}
-                <span class="phub-ver-tag">v${escapeHtml(PLUGIN_VERSION)}</span>
-                <span id="phub-header-bg-status">${renderHeaderBgTaskBadge()}</span>
-              </div>
-              <div class="phub-brand-sub">${escapeHtml(apiSummary.label)}</div>
+    if (mode === 'inline') {
+      hostEl.innerHTML = `
+        <div class="phub-inline-shell">
+          <header class="phub-inline-header">
+            <div class="phub-inline-title-wrap">
+              <span class="phub-inline-title">用户设定</span>
+              <span class="phub-inline-active-sub">
+                当前生效：<strong>${escapeHtml(snap.activeName || 'User')}</strong>${
+                  isVariantLive
+                    ? ` · <span style="color:var(--phub-accent-ink);">${escapeHtml(activeVarState.activeVariant.name)}</span>`
+                    : ''
+                }
+              </span>
+              <span id="phub-header-bg-status">${renderHeaderBgTaskBadge()}</span>
             </div>
-          </div>
-          <button type="button" class="phub-close-btn" data-action="close-modal" title="点击关闭（点击窗口外部不会误关；已填内容自动保留，后台生成不中断）">
-            <span class="fa-solid fa-xmark"></span>
-          </button>
-        </header>
+            <div class="phub-inline-actions">
+              <button type="button" class="phub-btn phub-btn-xs" data-action="native-backup" title="导出酒馆原生人设备份">
+                <span class="fa-solid fa-download"></span><span class="phub-hide-xs"> 备份</span>
+              </button>
+              <button type="button" class="phub-btn phub-btn-xs" data-action="native-restore" title="导入恢复酒馆原生人设备份">
+                <span class="fa-solid fa-upload"></span><span class="phub-hide-xs"> 恢复</span>
+              </button>
+              <button type="button" class="phub-btn phub-btn-xs" data-action="switch-to-native-ui" title="临时切回酒馆原生用户设定面板">
+                原生界面
+              </button>
+            </div>
+          </header>
 
-        <nav class="phub-main-tabs">
-          <button type="button" class="phub-main-tab ${state.tab === 'personas' ? 'active' : ''}" data-tab="personas">
-            <span class="fa-solid fa-users-viewfinder"></span> 人设库与专属版本
-          </button>
-          <button type="button" class="phub-main-tab ${state.tab === 'weaver' ? 'active' : ''}" data-tab="weaver">
-            <span class="fa-solid ${state.weaverLoading ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}"></span> AI 生成与润色
-          </button>
-          <button type="button" class="phub-main-tab ${state.tab === 'tweaker' ? 'active' : ''}" data-tab="tweaker">
-            <span class="fa-solid ${isTweakerAiRunning() ? 'fa-spinner fa-spin' : 'fa-sliders'}"></span> 设定微调补丁
-          </button>
-          <button type="button" class="phub-main-tab ${state.tab === 'settings' ? 'active' : ''}" data-tab="settings">
-            <span class="fa-solid fa-plug"></span> 渠道与设置
-          </button>
-        </nav>
+          ${renderNavTabsHtml(snap)}
 
-        <main class="phub-modal-body" id="phub-modal-body"></main>
-      </div>
-    `;
+          <main class="phub-modal-body phub-inline-body" id="phub-modal-body"></main>
+        </div>
+      `;
+    } else {
+      hostEl.innerHTML = `
+        <div class="phub-modal-dialog" role="dialog" aria-modal="true">
+          <header class="phub-modal-header">
+            <div class="phub-brand">
+              <span class="fa-solid fa-id-card-clip phub-brand-icon"></span>
+              <div>
+                <div class="phub-brand-title">
+                  ${escapeHtml(PLUGIN_DISPLAY_NAME)}
+                  <span class="phub-ver-tag">v${escapeHtml(PLUGIN_VERSION)}</span>
+                  <span id="phub-header-bg-status">${renderHeaderBgTaskBadge()}</span>
+                </div>
+                <div class="phub-brand-sub">${escapeHtml(apiSummary.label)}</div>
+              </div>
+            </div>
+            <button type="button" class="phub-close-btn" data-action="close-modal" title="点击关闭（点击窗口外部不会误关；已填内容自动保留，后台生成不中断）">
+              <span class="fa-solid fa-xmark"></span>
+            </button>
+          </header>
 
-    overlay.querySelector('[data-action="close-modal"]')?.addEventListener('click', closeModal);
+          ${renderNavTabsHtml(snap)}
 
-    overlay.querySelectorAll('[data-tab]').forEach((btn) => {
+          <main class="phub-modal-body" id="phub-modal-body"></main>
+        </div>
+      `;
+    }
+
+    hostEl.querySelector('[data-action="close-modal"]')?.addEventListener('click', () => {
+      onClose?.();
+    });
+
+    hostEl.querySelector('[data-action="native-backup"]')?.addEventListener('click', () => {
+      if (!triggerNativePersonasBackup()) {
+        notify('warning', '当前环境未检测到酒馆原生人设备份按钮');
+      }
+    });
+
+    hostEl.querySelector('[data-action="native-restore"]')?.addEventListener('click', () => {
+      if (!triggerNativePersonasRestore()) {
+        notify('warning', '当前环境未检测到酒馆原生人设恢复按钮');
+      }
+    });
+
+    hostEl.querySelector('[data-action="switch-to-native-ui"]')?.addEventListener('click', () => {
+      syncDomInputsBeforeUnmount();
+      setTemporaryNativeFallback(true);
+    });
+
+    hostEl.querySelectorAll('[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         syncDomInputsBeforeUnmount();
         tweakerInstance?.unmount?.();
         tweakerInstance = null;
         state.tab = btn.getAttribute('data-tab') || 'personas';
+        const msub = btn.getAttribute('data-msub');
+        if (msub === 'current' || msub === 'library') {
+          state.mobilePersonasSub = msub;
+        }
         state.tweakerSubTab = '';
         curSettings.ui.lastTab = state.tab;
         saveSettings('ui-tab-switch');
@@ -693,7 +754,7 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
   }
 
   function renderBodyOnly() {
-    const bodyEl = overlay.querySelector('#phub-modal-body');
+    const bodyEl = hostEl.querySelector('#phub-modal-body');
     if (!bodyEl) return;
 
     if (state.tab !== 'tweaker') {
@@ -702,7 +763,12 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
     }
 
     if (state.tab === 'personas') {
-      renderPersonasTab(bodyEl);
+      renderPersonasStudioTab(bodyEl, {
+        state,
+        persistWeaverDraftState,
+        refreshWorldBooksAndEntries,
+        fullRender: render,
+      });
     } else if (state.tab === 'weaver') {
       renderWeaverTab(bodyEl);
     } else if (state.tab === 'tweaker') {
@@ -713,884 +779,37 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
     }
   }
 
-  // ==================== Tab 1: 人设库与单人设多版本专属覆盖管理 ====================
-  function renderVariantManagerSubpanel(snap) {
-    if (!state.managingVariantsKey) return '';
-
-    const targetKey = normalizePersonaKey(state.managingVariantsKey);
-    const activeKey = normalizePersonaKey(snap.activeAvatar);
-    const isTargetActive = targetKey === activeKey;
-    const matchedItem = snap.items.find((x) => normalizePersonaKey(x.avatarId) === targetKey);
-    const personaDisplayName = matchedItem?.name || snap.activeName || '当前默认人设';
-
-    const vState = resolvePersonaVariantState(targetKey, snap);
-    const chatCompositeKey = getCurrentChatCompositeKey();
-    const curChatOverride = chatCompositeKey
-      ? getChatVariantOverrideValue(targetKey, chatCompositeKey)
-      : '';
-
-    const chatOverrideBarHtml =
-      isTargetActive && chatCompositeKey && vState.variants.length > 0
-        ? `
-          <div class="phub-toolbar-row phub-between" style="padding:7px 10px;border:1px solid var(--phub-border);border-radius:8px;background:var(--phub-bg-elevated);margin-bottom:8px;">
-            <span class="phub-muted" style="font-size:0.8rem;">
-              <span class="fa-solid fa-comments" style="color:var(--phub-accent);"></span>
-              当前聊天（<strong>${escapeHtml(vState.charName || '未命名角色')}</strong>）临时版本策略：
-            </span>
-            <select class="phub-select phub-select-sm" id="phub-chat-var-override" style="min-width:240px;">
-              <option value="" ${curChatOverride === '' ? 'selected' : ''}>自动按角色关联匹配（默认）</option>
-              <option value="${CHAT_OVERRIDE_FORCE_BASE}" ${curChatOverride === CHAT_OVERRIDE_FORCE_BASE ? 'selected' : ''}>在此聊天强制使用【默认通用原版】</option>
-              ${vState.variants
-                .map(
-                  (v) =>
-                    `<option value="${escapeHtml(v.id)}" ${curChatOverride === v.id ? 'selected' : ''}>在此聊天临时指定专属版：${escapeHtml(v.name)}</option>`
-                )
-                .join('')}
-            </select>
-          </div>
-        `
-        : '';
-
-    // 专属版本新建/编辑表单
-    let variantEditorHtml = '';
-    if (state.editingVariantDraft) {
-      const draft = state.editingVariantDraft;
-      const allKnownChars = listAllCharacterNames();
-      const mergedChars = [];
-      const seenChars = new Set();
-      for (const c of [...(draft.boundCharacters || []), ...allKnownChars]) {
-        const clean = typeof c === 'string' ? c.trim() : '';
-        if (clean && !seenChars.has(clean)) {
-          seenChars.add(clean);
-          mergedChars.push(clean);
-        }
+  function handleExternalStateChange(e) {
+    if (destroyed || !hostEl.isConnected) return;
+    const reason = e?.detail?.reason;
+    if (reason === 'shared-channels-sync' && state.tab === 'settings') {
+      render();
+    } else if (reason === 'chat-changed' || reason === 'variant-avatar-switched') {
+      state.boundWorldBooks = getContextBoundWorldBooks();
+      const { activeSwipeIndex } = getCharacterGreetingsList();
+      getSettings().weaver.selectedGreetingIdx = activeSwipeIndex;
+      if (state.tab === 'tweaker' || state.tab === 'weaver' || state.tab === 'personas') {
+        syncDomInputsBeforeUnmount();
+        render();
       }
-      const charQ = state.variantCharSearch.trim().toLowerCase();
-      const visibleChars = charQ
-        ? mergedChars.filter((c) => c.toLowerCase().includes(charQ))
-        : mergedChars;
-      const boundSet = new Set(draft.boundCharacters || []);
-
-      variantEditorHtml = `
-        <div class="phub-subpanel" style="border-color:var(--phub-accent);margin-bottom:10px;">
-          <div class="phub-between">
-            <div class="phub-subpanel-title">
-              <span class="fa-solid fa-masks-theater" style="color:var(--phub-accent);"></span>
-              ${draft.isNew ? '新建角色关联专属覆盖版本' : `编辑专属覆盖版本：${escapeHtml(draft.name)}`}
-            </div>
-            <label class="phub-checkbox-inline">
-              <input type="checkbox" id="phub-var-enabled" ${draft.enabled !== false ? 'checked' : ''} />
-              <span>启用此专属覆盖版</span>
-            </label>
-          </div>
-          <div class="phub-form-grid">
-            <div class="phub-field">
-              <label>专属版本名称（仅用于区分版本，聊天时仍保留「${escapeHtml(personaDisplayName)}」的原名字与原头像）</label>
-              <input type="text" class="phub-input" id="phub-var-name" value="${escapeHtml(draft.name)}" placeholder="例如：梁既明 (2010) 专属版 / 赛博世界线版" />
-            </div>
-
-            <div class="phub-field">
-              <label>选择要触发覆盖的关联角色（可多选；仅在进入已勾选角色时覆盖原版，切到其他角色自动恢复通用原版）</label>
-              <div class="phub-char-picker-box">
-                <div class="phub-toolbar-row phub-between">
-                  <div class="phub-toolbar-group" style="flex:1;">
-                    <input type="search" class="phub-input" id="phub-var-char-search" style="max-width:190px;padding:4px 9px;" value="${escapeHtml(state.variantCharSearch)}" placeholder="筛选角色卡名称..." />
-                    <input type="text" class="phub-input" id="phub-var-manual-char" style="max-width:175px;padding:4px 9px;" value="${escapeHtml(state.manualCharInput)}" placeholder="或手动输入角色名..." />
-                    <button type="button" class="phub-btn phub-btn-xs" data-action="add-manual-bound-char">添加关联</button>
-                  </div>
-                  <div class="phub-toolbar-group">
-                    ${
-                      vState.charName
-                        ? `<button type="button" class="phub-btn phub-btn-xs ${boundSet.has(vState.charName) ? 'phub-btn-active' : ''}" data-action="bind-current-char">
-                            <span class="fa-solid fa-user-check"></span> ${boundSet.has(vState.charName) ? '已关联当前角色' : `关联当前角色 (${escapeHtml(vState.charName)})`}
-                          </button>`
-                        : ''
-                    }
-                    ${
-                      boundSet.size > 0
-                        ? `<button type="button" class="phub-btn phub-btn-xs" data-action="clear-bound-chars">清空已选 (${boundSet.size})</button>`
-                        : ''
-                    }
-                  </div>
-                </div>
-                ${
-                  visibleChars.length === 0
-                    ? `<div class="phub-muted" style="font-size:0.79rem;padding:4px 2px;">未读取到匹配的角色列表，可在上方「手动输入角色名」中填写角色卡名字并点击添加关联。</div>`
-                    : `<div class="phub-char-chips-scroll">
-                        ${visibleChars
-                          .map((cName) => {
-                            const isBound = boundSet.has(cName);
-                            return `<button type="button" class="phub-char-pick-chip ${isBound ? 'is-bound' : ''}" data-action="toggle-bound-char" data-char="${escapeHtml(cName)}">
-                              <span class="fa-solid ${isBound ? 'fa-check' : 'fa-plus'}" style="font-size:0.7rem;"></span>
-                              <span>${escapeHtml(cName)}${cName === vState.charName ? ' [当前]' : ''}</span>
-                            </button>`;
-                          })
-                          .join('')}
-                      </div>`
-                }
-              </div>
-            </div>
-
-            <label class="phub-checkbox-inline">
-              <input type="checkbox" id="phub-var-skip-patches" ${draft.skipCharPatches !== false ? 'checked' : ''} />
-              <span>启用此专属版时自动跳过该角色的「角色级微调补丁」（推荐，防止给通用原版写的旧补丁误伤专属全文；聊天级补丁仍保留）</span>
-            </label>
-
-            <div class="phub-field">
-              <div class="phub-between">
-                <label>专属版本完整人设正文（启用后将整体覆盖人设框内容）</label>
-                <div class="phub-toolbar-group">
-                  <button type="button" class="phub-btn phub-btn-xs" data-action="fill-var-from-base">填入【默认通用原版】作为底稿</button>
-                  ${
-                    state.weaverOutput.trim()
-                      ? `<button type="button" class="phub-btn phub-btn-xs" data-action="fill-var-from-weaver">填入【AI 生成结果框】内容</button>`
-                      : ''
-                  }
-                </div>
-              </div>
-              <textarea class="phub-textarea phub-output-area" id="phub-var-desc" rows="9" placeholder="输入或从通用原版/AI生成结果填入该角色专属的完整人设...">${escapeHtml(draft.description)}</textarea>
-            </div>
-
-            <div class="phub-row-end">
-              <button type="button" class="phub-btn" data-action="cancel-variant-edit">取消</button>
-              <button type="button" class="phub-btn phub-btn-primary" data-action="save-variant-edit">
-                <span class="fa-solid fa-floppy-disk"></span> 保存专属覆盖版本
-              </button>
-            </div>
-          </div>
-        </div>
-      `;
+    } else if (reason === 'bg-task-status') {
+      const badgeHost = hostEl.querySelector('#phub-header-bg-status');
+      if (badgeHost) {
+        badgeHost.innerHTML = renderHeaderBgTaskBadge();
+      }
+    } else if (reason === 'variant-applied' || reason === 'variant-reverted-base' || reason === 'variant-toggled') {
+      // 若焦点不在当前工作台输入框内，同步刷新头部与状态
+      const activeEl = document.activeElement;
+      const focusedInsideInput =
+        activeEl &&
+        hostEl.contains(activeEl) &&
+        (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT');
+      if (!focusedInsideInput && state.tab === 'personas') {
+        render();
+      }
     }
-
-    const variantsListHtml =
-      vState.variants.length === 0
-        ? `<div class="phub-empty-box" style="padding:16px 12px;">
-            该人设下尚未创建角色专属覆盖版本。你可以点击右上角「+ 新建角色专属版本」，或在「AI 生成与润色」生成完成后直接点击「存为角色专属覆盖版」。
-          </div>`
-        : `<div class="phub-variant-list">
-            ${vState.variants
-              .map((v) => {
-                const isLiveNow =
-                  isTargetActive && vState.mode === 'variant' && vState.activeVariant?.id === v.id;
-                const askPromoteKey = `promote:${v.id}`;
-                const askDelKey = `del:${v.id}`;
-
-                let statusBadge = '';
-                if (isLiveNow) {
-                  statusBadge = `<span class="phub-mini-badge phub-badge-variant-on">当前覆盖生效中${vState.reason === 'chat-pinned' ? ' (聊天临时指定)' : ''}</span>`;
-                } else if (!v.enabled) {
-                  statusBadge = `<span class="phub-mini-badge">已暂停</span>`;
-                } else if (v.boundCharacters.length === 0) {
-                  statusBadge = `<span class="phub-mini-badge phub-badge-lock">未选关联角色（暂不触发）</span>`;
-                } else {
-                  statusBadge = `<span class="phub-mini-badge">已启用待命（切入关联角色自动覆盖）</span>`;
-                }
-
-                return `
-                  <div class="phub-variant-card ${isLiveNow ? 'is-live' : ''} ${!v.enabled ? 'is-paused' : ''}">
-                    <div class="phub-between" style="gap:8px;flex-wrap:wrap;">
-                      <div class="phub-toolbar-group">
-                        <input type="checkbox" title="启用/暂停此角色专属版本" data-action="toggle-variant-enabled" data-vid="${escapeHtml(v.id)}" ${v.enabled ? 'checked' : ''} />
-                        <strong style="font-size:0.9rem;">${escapeHtml(v.name)}</strong>
-                        ${statusBadge}
-                        <span class="phub-muted" style="font-size:0.78rem;">${v.description.length} 字</span>
-                      </div>
-                      <div class="phub-toolbar-group">
-                        <button type="button" class="phub-btn phub-btn-xs" data-action="edit-variant" data-vid="${escapeHtml(v.id)}">
-                          <span class="fa-solid fa-pen-to-square"></span> 编辑 / 关联角色
-                        </button>
-                        <button type="button" class="phub-btn phub-btn-xs" data-action="diff-variant-vs-base" data-vid="${escapeHtml(v.id)}" title="在 Diff 对比视图中对比通用原版与该专属版的差异">
-                          对比原版
-                        </button>
-                        <button type="button" class="phub-btn phub-btn-xs" data-action="refine-variant" data-vid="${escapeHtml(v.id)}" title="将此专属版载入 AI 润色扩写页">
-                          AI 润色
-                        </button>
-                        ${
-                          state.confirmVariantActionKey === askPromoteKey
-                            ? `<button type="button" class="phub-btn phub-btn-primary phub-btn-xs" data-action="confirm-promote-variant" data-vid="${escapeHtml(v.id)}">确认覆盖原版？</button>`
-                            : `<button type="button" class="phub-btn phub-btn-xs" data-action="ask-promote-variant" data-vid="${escapeHtml(v.id)}" title="将此专属版本内容提升设为新的默认通用原版">设为通用原版</button>`
-                        }
-                        <button type="button" class="phub-btn phub-btn-xs" data-action="fork-variant-persona" data-vid="${escapeHtml(v.id)}" title="将此专属版另存为一张全新的独立 User 人设卡片">
-                          拆为独立人设
-                        </button>
-                        ${
-                          state.confirmVariantActionKey === askDelKey
-                            ? `<button type="button" class="phub-btn phub-btn-danger phub-btn-xs" data-action="confirm-del-variant" data-vid="${escapeHtml(v.id)}">确认删除</button>`
-                            : `<button type="button" class="phub-icon-btn phub-danger-hover" title="删除此专属版本" data-action="ask-del-variant" data-vid="${escapeHtml(v.id)}"><span class="fa-solid fa-trash-can"></span></button>`
-                        }
-                      </div>
-                    </div>
-
-                    <div class="phub-tag-row" style="align-items:center;">
-                      <span class="phub-muted" style="font-size:0.78rem;">关联角色：</span>
-                      ${
-                        v.boundCharacters.length === 0
-                          ? `<span class="phub-muted" style="font-size:0.78rem;">尚未勾选关联角色（请点击「编辑 / 关联角色」选择角色卡）</span>`
-                          : v.boundCharacters
-                              .map(
-                                (c) =>
-                                  `<span class="phub-mini-badge ${c === vState.charName ? 'phub-badge-char' : ''}">${escapeHtml(c)}${c === vState.charName ? ' · 当前角色' : ''}</span>`
-                              )
-                              .join('')
-                      }
-                    </div>
-
-                    <div class="phub-persona-excerpt" style="margin-top:0;">${escapeHtml(v.description.slice(0, 130) || '(暂无专属人设正文)')}</div>
-                  </div>
-                `;
-              })
-              .join('')}
-          </div>`;
-
-    return `
-      <div class="phub-subpanel" style="border-color:color-mix(in srgb, var(--phub-accent) 48%, var(--phub-border));">
-        <div class="phub-between" style="flex-wrap:wrap;gap:8px;margin-bottom:6px;">
-          <div>
-            <div class="phub-subpanel-title" style="margin-bottom:2px;">
-              <span class="fa-solid fa-layer-group" style="color:var(--phub-accent);"></span>
-              「${escapeHtml(personaDisplayName)}」单人设多版本 · 角色关联专属覆盖管理
-            </div>
-            <div class="phub-muted" style="font-size:0.79rem;">
-              保留原人设名字与头像不变；勾选关联角色并启用后，进入对应角色将自动整体覆盖人设内容，切到未关联角色 0 刷新恢复【默认通用原版】。
-            </div>
-          </div>
-          <div class="phub-toolbar-group">
-            <button type="button" class="phub-btn phub-btn-primary phub-btn-xs" data-action="open-new-variant">
-              <span class="fa-solid fa-plus"></span> 新建角色专属版本
-            </button>
-            <button type="button" class="phub-btn phub-btn-xs" data-action="close-variant-manager">收起版本面板</button>
-          </div>
-        </div>
-
-        ${chatOverrideBarHtml}
-
-        <div class="phub-variant-card ${isTargetActive && vState.mode === 'base' ? 'is-live' : ''}" style="margin-bottom:10px;">
-          <div class="phub-between" style="flex-wrap:wrap;gap:8px;">
-            <div class="phub-toolbar-group">
-              <span class="fa-solid fa-shield-heart" style="color:var(--phub-accent);"></span>
-              <strong style="font-size:0.9rem;">【默认通用原版】（基础底稿）</strong>
-              ${
-                isTargetActive && vState.mode === 'base'
-                  ? `<span class="phub-mini-badge phub-badge-active">当前生效中</span>`
-                  : isTargetActive
-                    ? `<span class="phub-mini-badge">已安全保护（切至未关联角色自动恢复）</span>`
-                    : `<span class="phub-mini-badge">通用底稿</span>`
-              }
-              <span class="phub-muted" style="font-size:0.78rem;">${vState.baseText.length} 字</span>
-            </div>
-            <div class="phub-toolbar-group">
-              <button type="button" class="phub-btn phub-btn-xs" data-action="edit-base-from-variants">
-                <span class="fa-solid fa-pen"></span> 编辑通用原版
-              </button>
-              <button type="button" class="phub-btn phub-btn-xs" data-action="refine-base-from-variants">
-                <span class="fa-solid fa-wand-magic-sparkles"></span> 送去 AI 润色
-              </button>
-            </div>
-          </div>
-          <div class="phub-persona-excerpt" style="margin-top:0;">${escapeHtml(vState.baseText.slice(0, 130) || '(暂无默认通用原版正文)')}</div>
-        </div>
-
-        ${variantEditorHtml}
-        ${variantsListHtml}
-      </div>
-    `;
   }
-
-  function renderPersonasTab(bodyEl) {
-    const curSettings = getSettings();
-    const snap = getNativePersonasSnapshot();
-    const allTags = getAllPersonaTags();
-    const activeTag = curSettings.ui.activeTag || 'all';
-    const q = state.searchQuery.trim().toLowerCase();
-    const activeVariantState = resolvePersonaVariantState(snap.activeAvatar, snap);
-
-    const enriched = snap.items.map((item) => {
-      const meta = getPersonaMeta(item.avatarId);
-      const vState = resolvePersonaVariantState(item.avatarId, snap);
-      return { ...item, meta, vState };
-    });
-
-    enriched.sort((a, b) => {
-      if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
-      if (a.meta.pinned !== b.meta.pinned) return a.meta.pinned ? -1 : 1;
-      return a.name.localeCompare(b.name, 'zh-CN');
-    });
-
-    const filtered = enriched.filter((item) => {
-      if (activeTag !== 'all' && !item.meta.tags.includes(activeTag)) return false;
-      if (!q) return true;
-      return (
-        item.name.toLowerCase().includes(q) ||
-        item.title.toLowerCase().includes(q) ||
-        item.vState.baseText.toLowerCase().includes(q) ||
-        item.meta.note.toLowerCase().includes(q) ||
-        item.meta.tags.some((t) => t.toLowerCase().includes(q)) ||
-        item.vState.variants.some(
-          (v) =>
-            v.name.toLowerCase().includes(q) ||
-            v.boundCharacters.some((c) => c.toLowerCase().includes(q))
-        )
-      );
-    });
-
-    const cardsHtml =
-      filtered.length === 0
-        ? `<div class="phub-empty-box">
-            ${
-              snap.items.length === 0
-                ? '当前客户端处于单默认 Persona 模式。你可直接点击上方「当前人设专属版本」为不同角色管理专属覆盖版本，或点击「新建人设」创建多套独立头像人设。'
-                : '没有匹配当前搜索词或分组标签的人设。'
-            }
-          </div>`
-        : `<div class="phub-persona-grid ${curSettings.ui.viewMode === 'compact' ? 'is-compact' : 'is-card'}">
-            ${filtered
-              .map((p) => {
-                const vs = p.vState;
-                const isLiveOverride = p.isActive && vs.mode === 'variant' && vs.activeVariant;
-                const excerptText = isLiveOverride
-                  ? `[当前生效专属版：${vs.activeVariant.name}] ${vs.effectiveText.slice(0, 125)}`
-                  : vs.baseText.slice(0, 140) || '(暂无设定正文)';
-
-                return `
-              <div class="phub-persona-item ${p.isActive ? 'is-active' : ''}">
-                <div class="phub-persona-top">
-                  <img class="phub-avatar" src="${escapeHtml(p.thumbnailUrl)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
-                  <div class="phub-persona-meta">
-                    <div class="phub-persona-name-row">
-                      <span class="phub-persona-name">${escapeHtml(p.name)}</span>
-                      ${p.meta.pinned ? `<span class="phub-mini-badge phub-badge-pin" title="已置顶">置顶</span>` : ''}
-                      ${p.isActive ? `<span class="phub-mini-badge phub-badge-active">当前使用</span>` : ''}
-                      ${
-                        isLiveOverride
-                          ? `<span class="phub-mini-badge phub-badge-variant-on" title="当前角色已启用专属覆盖版">专属覆盖: ${escapeHtml(vs.activeVariant.name)}</span>`
-                          : vs.variants.length > 0
-                            ? `<span class="phub-mini-badge">专属版 ${vs.variants.length}</span>`
-                            : ''
-                      }
-                      ${p.isDefault ? `<span class="phub-mini-badge">默认</span>` : ''}
-                      ${p.isChatLocked ? `<span class="phub-mini-badge phub-badge-lock">聊天锁定</span>` : ''}
-                      ${p.isBoundToCurrentChar ? `<span class="phub-mini-badge phub-badge-char">当前角色绑定</span>` : ''}
-                      ${p.connectionsCount > 0 ? `<span class="phub-mini-badge">绑定 ${p.connectionsCount}</span>` : ''}
-                    </div>
-                    <div class="phub-persona-sub">
-                      <span>原版 ${vs.baseText.length} 字${isLiveOverride ? ` · 专属版 ${vs.effectiveText.length} 字` : ''}</span>
-                      ${p.lorebook ? `<span>· 世界书: ${escapeHtml(p.lorebook)}</span>` : ''}
-                      ${p.meta.note ? `<span>· ${escapeHtml(p.meta.note)}</span>` : ''}
-                    </div>
-                    ${
-                      p.meta.tags.length > 0
-                        ? `<div class="phub-tag-row">${p.meta.tags.map((t) => `<span class="phub-tag-chip">${escapeHtml(t)}</span>`).join('')}</div>`
-                        : ''
-                    }
-                  </div>
-                  <div class="phub-persona-actions">
-                    ${
-                      !p.isActive
-                        ? `<button type="button" class="phub-btn phub-btn-primary phub-btn-xs" data-action="activate-persona" data-id="${escapeHtml(p.avatarId)}">启用</button>`
-                        : ''
-                    }
-                    <button type="button" class="phub-btn phub-btn-xs ${state.managingVariantsKey === normalizePersonaKey(p.avatarId) ? 'phub-btn-active' : ''}" data-action="manage-variants" data-id="${escapeHtml(p.avatarId)}" title="管理该人设的默认通用原版与角色关联专属覆盖版本">
-                      <span class="fa-solid fa-layer-group"></span> 专属版${vs.variants.length > 0 ? ` (${vs.variants.length})` : ''}
-                    </button>
-                    <button type="button" class="phub-icon-btn" title="${p.meta.pinned ? '取消置顶' : '置顶'}" data-action="pin-persona" data-id="${escapeHtml(p.avatarId)}">
-                      <span class="fa-solid fa-thumbtack"></span>
-                    </button>
-                    <button type="button" class="phub-icon-btn" title="编辑默认通用原版与分组标签" data-action="edit-persona" data-id="${escapeHtml(p.avatarId)}">
-                      <span class="fa-solid fa-pen"></span>
-                    </button>
-                  </div>
-                </div>
-                ${
-                  curSettings.ui.viewMode === 'card'
-                    ? `<div class="phub-persona-excerpt">${escapeHtml(excerptText)}</div>`
-                    : ''
-                }
-              </div>
-            `;
-              })
-              .join('')}
-          </div>`;
-
-    const createPanelHtml = state.creatingPersona
-      ? `
-        <div class="phub-subpanel">
-          <div class="phub-subpanel-title">新建 / 复制独立 User 人设</div>
-          <div class="phub-form-grid">
-            <div class="phub-field">
-              <label>人设显示名称</label>
-              <input type="text" class="phub-input" id="phub-new-persona-name" value="${escapeHtml(state.newPersonaName)}" placeholder="例如：苏砚（古风医女）" />
-            </div>
-            <div class="phub-field">
-              <label>人设描述正文</label>
-              <textarea class="phub-textarea" id="phub-new-persona-desc" rows="6" placeholder="输入设定正文，或留空后去 AI 生成页编写...">${escapeHtml(state.newPersonaDesc)}</textarea>
-            </div>
-            <div class="phub-row-end">
-              <button type="button" class="phub-btn" data-action="cancel-create-persona">取消</button>
-              <button type="button" class="phub-btn phub-btn-primary" data-action="confirm-create-persona">创建人设</button>
-            </div>
-          </div>
-        </div>
-      `
-      : '';
-
-    const editPanelHtml =
-      state.editingAvatarId !== null
-        ? `
-          <div class="phub-subpanel">
-            <div class="phub-subpanel-title">编辑「默认通用原版」与分组标签（不会冲掉已保存的角色专属覆盖版本）</div>
-            <div class="phub-form-grid">
-              <div class="phub-field-row">
-                <div class="phub-field">
-                  <label>分组标签（多个标签用逗号分隔）</label>
-                  <input type="text" class="phub-input" id="phub-edit-tags" value="${escapeHtml(state.editingTagsText)}" placeholder="如：现代, 赛博, 常用主设" />
-                </div>
-                <div class="phub-field">
-                  <label>简短备注</label>
-                  <input type="text" class="phub-input" id="phub-edit-note" value="${escapeHtml(state.editingNoteText)}" placeholder="一句话区分用途" />
-                </div>
-              </div>
-              <div class="phub-field">
-                <label>默认通用原版描述正文</label>
-                <textarea class="phub-textarea" id="phub-edit-desc" rows="8">${escapeHtml(state.editingDescText)}</textarea>
-              </div>
-              <div class="phub-row-end">
-                <button type="button" class="phub-btn" data-action="cancel-edit-persona">取消</button>
-                <button type="button" class="phub-btn" data-action="send-to-weaver-refine">送去 AI 润色扩写</button>
-                <button type="button" class="phub-btn phub-btn-primary" data-action="save-edit-persona">保存通用原版修改</button>
-              </div>
-            </div>
-          </div>
-        `
-        : '';
-
-    const variantPanelHtml = renderVariantManagerSubpanel(snap);
-
-    bodyEl.innerHTML = `
-      <div class="phub-toolbar-row phub-between">
-        <div class="phub-search-wrap">
-          <span class="fa-solid fa-magnifying-glass"></span>
-          <input type="search" class="phub-input phub-search-input" id="phub-persona-search" value="${escapeHtml(state.searchQuery)}" placeholder="搜索人设名称、标签、关联角色或正文关键词..." />
-        </div>
-        <div class="phub-toolbar-group">
-          <button type="button" class="phub-btn ${state.managingVariantsKey === activeVariantState.personaKey ? 'phub-btn-active' : ''}" data-action="manage-active-variants" title="为当前激活人设管理多个角色关联专属覆盖版本">
-            <span class="fa-solid fa-masks-theater"></span> 当前人设专属版本${activeVariantState.variants.length > 0 ? ` (${activeVariantState.variants.length})` : ''}
-          </button>
-          <button type="button" class="phub-btn ${curSettings.ui.viewMode === 'card' ? 'phub-btn-active' : ''}" data-action="set-view" data-view="card" title="大卡片视图">
-            <span class="fa-solid fa-grip"></span> 大卡片
-          </button>
-          <button type="button" class="phub-btn ${curSettings.ui.viewMode === 'compact' ? 'phub-btn-active' : ''}" data-action="set-view" data-view="compact" title="紧凑列表视图">
-            <span class="fa-solid fa-list"></span> 紧凑
-          </button>
-          <button type="button" class="phub-btn phub-btn-primary" data-action="open-create-persona">
-            <span class="fa-solid fa-plus"></span> 新建人设
-          </button>
-        </div>
-      </div>
-
-      <div class="phub-filter-tags">
-        <button type="button" class="phub-filter-chip ${activeTag === 'all' ? 'active' : ''}" data-tag="all">全部 (${snap.items.length})</button>
-        ${allTags
-          .map(
-            (tag) =>
-              `<button type="button" class="phub-filter-chip ${activeTag === tag ? 'active' : ''}" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`
-          )
-          .join('')}
-      </div>
-
-      ${variantPanelHtml}
-      ${createPanelHtml}
-      ${editPanelHtml}
-      ${cardsHtml}
-    `;
-
-    const searchInput = bodyEl.querySelector('#phub-persona-search');
-    searchInput?.addEventListener('input', (e) => {
-      state.searchQuery = e.target.value;
-      renderPersonasTab(bodyEl);
-      const nextInput = bodyEl.querySelector('#phub-persona-search');
-      if (nextInput) {
-        nextInput.focus();
-        nextInput.setSelectionRange(state.searchQuery.length, state.searchQuery.length);
-      }
-    });
-
-    bodyEl.querySelector('#phub-new-persona-name')?.addEventListener('input', (e) => {
-      state.newPersonaName = e.target.value;
-    });
-    bodyEl.querySelector('#phub-new-persona-desc')?.addEventListener('input', (e) => {
-      state.newPersonaDesc = e.target.value;
-    });
-    bodyEl.querySelector('#phub-edit-tags')?.addEventListener('input', (e) => {
-      state.editingTagsText = e.target.value;
-    });
-    bodyEl.querySelector('#phub-edit-note')?.addEventListener('input', (e) => {
-      state.editingNoteText = e.target.value;
-    });
-    bodyEl.querySelector('#phub-edit-desc')?.addEventListener('input', (e) => {
-      state.editingDescText = e.target.value;
-    });
-
-    // 绑定专属版本编辑器实时输入与聊天级临时选择
-    bodyEl.querySelector('#phub-chat-var-override')?.addEventListener('change', (e) => {
-      setChatVariantOverride(state.managingVariantsKey, e.target.value);
-      notify('success', '已更新当前聊天的专属版本策略');
-      renderPersonasTab(bodyEl);
-    });
-
-    bodyEl.querySelector('#phub-var-name')?.addEventListener('input', (e) => {
-      if (state.editingVariantDraft) state.editingVariantDraft.name = e.target.value;
-    });
-    bodyEl.querySelector('#phub-var-desc')?.addEventListener('input', (e) => {
-      if (state.editingVariantDraft) state.editingVariantDraft.description = e.target.value;
-    });
-    bodyEl.querySelector('#phub-var-enabled')?.addEventListener('change', (e) => {
-      if (state.editingVariantDraft) state.editingVariantDraft.enabled = e.target.checked;
-    });
-    bodyEl.querySelector('#phub-var-skip-patches')?.addEventListener('change', (e) => {
-      if (state.editingVariantDraft) state.editingVariantDraft.skipCharPatches = e.target.checked;
-    });
-    bodyEl.querySelector('#phub-var-manual-char')?.addEventListener('input', (e) => {
-      state.manualCharInput = e.target.value;
-    });
-    bodyEl.querySelector('#phub-var-char-search')?.addEventListener('input', (e) => {
-      state.variantCharSearch = e.target.value;
-      renderPersonasTab(bodyEl);
-      const nextCharSearch = bodyEl.querySelector('#phub-var-char-search');
-      if (nextCharSearch) {
-        nextCharSearch.focus();
-        nextCharSearch.setSelectionRange(
-          state.variantCharSearch.length,
-          state.variantCharSearch.length
-        );
-      }
-    });
-
-    bodyEl.querySelectorAll('[data-action="toggle-variant-enabled"]').forEach((chk) => {
-      chk.addEventListener('change', () => {
-        const vid = chk.getAttribute('data-vid') || '';
-        if (!vid) return;
-        const updated = togglePersonaVariantEnabled(state.managingVariantsKey, vid, chk.checked);
-        if (updated) {
-          notify(
-            'info',
-            updated.enabled
-              ? `已启用专属版本「${updated.name}」`
-              : `已暂停专属版本「${updated.name}」（关联角色将自动回退通用原版）`
-          );
-        }
-        renderPersonasTab(bodyEl);
-      });
-    });
-
-    bodyEl.querySelectorAll('[data-tag]').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        curSettings.ui.activeTag = chip.getAttribute('data-tag') || 'all';
-        saveSettings('ui-tag-filter');
-        renderPersonasTab(bodyEl);
-      });
-    });
-
-    bodyEl.querySelectorAll('[data-action]').forEach((el) => {
-      const action = el.getAttribute('data-action');
-      if (action === 'toggle-variant-enabled') return;
-
-      el.addEventListener('click', async () => {
-        if (action === 'set-view') {
-          curSettings.ui.viewMode = el.getAttribute('data-view') === 'compact' ? 'compact' : 'card';
-          saveSettings('ui-view-mode');
-          renderPersonasTab(bodyEl);
-        } else if (action === 'activate-persona') {
-          const id = el.getAttribute('data-id');
-          await selectNativePersona(id);
-          notify('success', '已切换当前激活 User 人设');
-          setTimeout(() => renderPersonasTab(bodyEl), 80);
-        } else if (action === 'pin-persona') {
-          const id = el.getAttribute('data-id');
-          const cur = getPersonaMeta(id);
-          setPersonaMeta(id, { pinned: !cur.pinned });
-          renderPersonasTab(bodyEl);
-        } else if (action === 'manage-active-variants') {
-          const key = normalizePersonaKey(getNativePersonasSnapshot().activeAvatar);
-          state.managingVariantsKey = state.managingVariantsKey === key ? '' : key;
-          state.editingVariantDraft = null;
-          state.confirmVariantActionKey = '';
-          renderPersonasTab(bodyEl);
-        } else if (action === 'manage-variants') {
-          const id = normalizePersonaKey(el.getAttribute('data-id'));
-          state.managingVariantsKey = state.managingVariantsKey === id ? '' : id;
-          state.editingVariantDraft = null;
-          state.confirmVariantActionKey = '';
-          state.creatingPersona = false;
-          renderPersonasTab(bodyEl);
-        } else if (action === 'close-variant-manager') {
-          state.managingVariantsKey = '';
-          state.editingVariantDraft = null;
-          state.confirmVariantActionKey = '';
-          renderPersonasTab(bodyEl);
-        } else if (action === 'open-new-variant') {
-          const curSnap = getNativePersonasSnapshot();
-          const curChar = getCurrentCharacterName();
-          const baseText = getUniversalBaseDescription(state.managingVariantsKey, curSnap);
-          state.editingVariantDraft = {
-            ...normalizePersonaVariant({
-              name: curChar ? `${curChar} 专属版` : '新角色专属版',
-              description: baseText,
-              enabled: true,
-              boundCharacters: curChar ? [curChar] : [],
-              skipCharPatches: true,
-            }),
-            isNew: true,
-          };
-          state.variantCharSearch = '';
-          state.manualCharInput = '';
-          state.confirmVariantActionKey = '';
-          renderPersonasTab(bodyEl);
-        } else if (action === 'edit-variant') {
-          const vid = el.getAttribute('data-vid') || '';
-          const meta = getPersonaMeta(state.managingVariantsKey);
-          const found = meta.variants.find((v) => v.id === vid);
-          if (found) {
-            state.editingVariantDraft = { ...deepClone(found), isNew: false };
-            state.variantCharSearch = '';
-            state.manualCharInput = '';
-            state.confirmVariantActionKey = '';
-            renderPersonasTab(bodyEl);
-          }
-        } else if (action === 'cancel-variant-edit') {
-          state.editingVariantDraft = null;
-          renderPersonasTab(bodyEl);
-        } else if (action === 'toggle-bound-char') {
-          if (!state.editingVariantDraft) return;
-          const cName = (el.getAttribute('data-char') || '').trim();
-          if (!cName) return;
-          const set = new Set(state.editingVariantDraft.boundCharacters || []);
-          if (set.has(cName)) set.delete(cName);
-          else set.add(cName);
-          state.editingVariantDraft.boundCharacters = [...set];
-          renderPersonasTab(bodyEl);
-        } else if (action === 'bind-current-char') {
-          if (!state.editingVariantDraft) return;
-          const curChar = getCurrentCharacterName();
-          if (!curChar) return;
-          const set = new Set(state.editingVariantDraft.boundCharacters || []);
-          if (set.has(curChar)) set.delete(curChar);
-          else set.add(curChar);
-          state.editingVariantDraft.boundCharacters = [...set];
-          renderPersonasTab(bodyEl);
-        } else if (action === 'add-manual-bound-char') {
-          if (!state.editingVariantDraft) return;
-          const raw = (bodyEl.querySelector('#phub-var-manual-char')?.value || '').trim();
-          if (!raw) {
-            notify('warning', '请先输入要关联的角色卡名称');
-            return;
-          }
-          const set = new Set(state.editingVariantDraft.boundCharacters || []);
-          set.add(raw);
-          state.editingVariantDraft.boundCharacters = [...set];
-          state.manualCharInput = '';
-          renderPersonasTab(bodyEl);
-        } else if (action === 'clear-bound-chars') {
-          if (!state.editingVariantDraft) return;
-          state.editingVariantDraft.boundCharacters = [];
-          renderPersonasTab(bodyEl);
-        } else if (action === 'fill-var-from-base') {
-          if (!state.editingVariantDraft) return;
-          state.editingVariantDraft.description = getUniversalBaseDescription(
-            state.managingVariantsKey
-          );
-          renderPersonasTab(bodyEl);
-        } else if (action === 'fill-var-from-weaver') {
-          if (!state.editingVariantDraft) return;
-          state.editingVariantDraft.description = state.weaverOutput;
-          renderPersonasTab(bodyEl);
-        } else if (action === 'save-variant-edit') {
-          if (!state.editingVariantDraft) return;
-          const draft = state.editingVariantDraft;
-          const nameVal = (bodyEl.querySelector('#phub-var-name')?.value || draft.name || '').trim();
-          const descVal = bodyEl.querySelector('#phub-var-desc')?.value ?? draft.description ?? '';
-          const enabledVal = bodyEl.querySelector('#phub-var-enabled')?.checked ?? true;
-          const skipPatchesVal = bodyEl.querySelector('#phub-var-skip-patches')?.checked ?? true;
-
-          if (!nameVal) {
-            notify('warning', '请填写专属版本名称');
-            return;
-          }
-          const saved = upsertPersonaVariant(state.managingVariantsKey, {
-            ...draft,
-            name: nameVal,
-            description: descVal,
-            enabled: enabledVal,
-            skipCharPatches: skipPatchesVal,
-          });
-          state.editingVariantDraft = null;
-          notify(
-            'success',
-            saved.boundCharacters.length > 0
-              ? `已保存专属版本「${saved.name}」（关联角色：${saved.boundCharacters.join('、')}）`
-              : `已保存专属版本「${saved.name}」（提示：尚未选择关联角色，选择后才会自动触发覆盖）`
-          );
-          renderPersonasTab(bodyEl);
-        } else if (action === 'diff-variant-vs-base') {
-          const vid = el.getAttribute('data-vid') || '';
-          const meta = getPersonaMeta(state.managingVariantsKey);
-          const found = meta.variants.find((v) => v.id === vid);
-          if (found) {
-            const baseText = getUniversalBaseDescription(state.managingVariantsKey);
-            state.tab = 'weaver';
-            state.weaverMode = 'refine';
-            state.weaverBaseForDiff = baseText;
-            state.weaverOutput = found.description;
-            state.diffBlocks = buildInteractiveDiffBlocks(baseText, found.description);
-            state.diffLabel = `默认通用原版 vs 专属版「${found.name}」`;
-            persistWeaverDraftState();
-            saveSettings('diff-variant-vs-base');
-            refreshWorldBooksAndEntries();
-            render();
-          }
-        } else if (action === 'refine-variant') {
-          const vid = el.getAttribute('data-vid') || '';
-          const meta = getPersonaMeta(state.managingVariantsKey);
-          const found = meta.variants.find((v) => v.id === vid);
-          if (found) {
-            state.tab = 'weaver';
-            state.weaverMode = 'refine';
-            state.weaverBaseForDiff = found.description;
-            persistWeaverDraftState();
-            saveSettings('send-variant-to-refine');
-            refreshWorldBooksAndEntries();
-            render();
-          }
-        } else if (action === 'ask-promote-variant') {
-          const vid = el.getAttribute('data-vid') || '';
-          state.confirmVariantActionKey = `promote:${vid}`;
-          renderPersonasTab(bodyEl);
-        } else if (action === 'confirm-promote-variant') {
-          const vid = el.getAttribute('data-vid') || '';
-          if (promoteVariantToUniversalBase(state.managingVariantsKey, vid)) {
-            notify('success', '已将该专属版本提升设为新的【默认通用原版】');
-          }
-          state.confirmVariantActionKey = '';
-          renderPersonasTab(bodyEl);
-        } else if (action === 'fork-variant-persona') {
-          const vid = el.getAttribute('data-vid') || '';
-          const curSnap = getNativePersonasSnapshot();
-          const meta = getPersonaMeta(state.managingVariantsKey);
-          const found = meta.variants.find((v) => v.id === vid);
-          const basePersonaName =
-            curSnap.items.find(
-              (x) => normalizePersonaKey(x.avatarId) === state.managingVariantsKey
-            )?.name ||
-            curSnap.activeName ||
-            'User';
-          if (found) {
-            try {
-              const newName = `${basePersonaName} - ${found.name}`;
-              await createOrDuplicateNativePersona(newName, found.description);
-              notify('success', `已拆分为新的独立人设「${newName}」`);
-              renderPersonasTab(bodyEl);
-            } catch (err) {
-              notify('error', err instanceof Error ? err.message : String(err));
-            }
-          }
-        } else if (action === 'ask-del-variant') {
-          const vid = el.getAttribute('data-vid') || '';
-          state.confirmVariantActionKey = `del:${vid}`;
-          renderPersonasTab(bodyEl);
-        } else if (action === 'confirm-del-variant') {
-          const vid = el.getAttribute('data-vid') || '';
-          deletePersonaVariant(state.managingVariantsKey, vid);
-          if (state.editingVariantDraft?.id === vid) {
-            state.editingVariantDraft = null;
-          }
-          state.confirmVariantActionKey = '';
-          notify('info', '已删除该专属覆盖版本（通用原版完好保留）');
-          renderPersonasTab(bodyEl);
-        } else if (action === 'edit-base-from-variants') {
-          const curSnap = getNativePersonasSnapshot();
-          const meta = getPersonaMeta(state.managingVariantsKey);
-          state.editingAvatarId = state.managingVariantsKey;
-          state.editingDescText = getUniversalBaseDescription(state.managingVariantsKey, curSnap);
-          state.editingTagsText = meta.tags.join(', ');
-          state.editingNoteText = meta.note;
-          state.creatingPersona = false;
-          renderPersonasTab(bodyEl);
-        } else if (action === 'refine-base-from-variants') {
-          const baseText = getUniversalBaseDescription(state.managingVariantsKey);
-          state.tab = 'weaver';
-          state.weaverMode = 'refine';
-          state.weaverBaseForDiff = baseText;
-          persistWeaverDraftState();
-          saveSettings('refine-base-from-variants');
-          refreshWorldBooksAndEntries();
-          render();
-        } else if (action === 'edit-persona') {
-          const id = el.getAttribute('data-id');
-          const curSnap = getNativePersonasSnapshot();
-          const found = curSnap.items.find((x) => x.avatarId === id);
-          if (found) {
-            const meta = getPersonaMeta(id);
-            state.editingAvatarId = id;
-            state.editingDescText = getUniversalBaseDescription(id, curSnap);
-            state.editingTagsText = meta.tags.join(', ');
-            state.editingNoteText = meta.note;
-            state.creatingPersona = false;
-            renderPersonasTab(bodyEl);
-          }
-        } else if (action === 'cancel-edit-persona') {
-          state.editingAvatarId = null;
-          renderPersonasTab(bodyEl);
-        } else if (action === 'save-edit-persona') {
-          const tagsVal = bodyEl.querySelector('#phub-edit-tags')?.value || '';
-          const noteVal = bodyEl.querySelector('#phub-edit-note')?.value || '';
-          const descVal = bodyEl.querySelector('#phub-edit-desc')?.value ?? '';
-          setPersonaMeta(state.editingAvatarId, {
-            tags: tagsVal.split(/[,，]/).map((s) => s.trim()).filter(Boolean),
-            note: noteVal.trim(),
-          });
-          updateUniversalBaseDescription(descVal, state.editingAvatarId);
-          state.editingAvatarId = null;
-          notify('success', '默认通用原版正文与标签已保存');
-          renderPersonasTab(bodyEl);
-        } else if (action === 'send-to-weaver-refine') {
-          const descVal = bodyEl.querySelector('#phub-edit-desc')?.value ?? state.editingDescText;
-          state.tab = 'weaver';
-          state.weaverMode = 'refine';
-          state.weaverBaseForDiff = descVal;
-          state.editingAvatarId = null;
-          persistWeaverDraftState();
-          saveSettings('send-to-weaver-refine');
-          refreshWorldBooksAndEntries();
-          render();
-        } else if (action === 'open-create-persona') {
-          state.creatingPersona = true;
-          state.editingAvatarId = null;
-          state.newPersonaName = '';
-          state.newPersonaDesc = getUniversalBaseDescription(
-            getNativePersonasSnapshot().activeAvatar
-          );
-          renderPersonasTab(bodyEl);
-        } else if (action === 'cancel-create-persona') {
-          state.creatingPersona = false;
-          renderPersonasTab(bodyEl);
-        } else if (action === 'confirm-create-persona') {
-          const name = (bodyEl.querySelector('#phub-new-persona-name')?.value || '').trim();
-          const desc = bodyEl.querySelector('#phub-new-persona-desc')?.value || '';
-          if (!name) {
-            notify('warning', '请输入新人设名称');
-            return;
-          }
-          try {
-            await createOrDuplicateNativePersona(name, desc);
-            state.creatingPersona = false;
-            notify('success', `已创建人设「${name}」`);
-            renderPersonasTab(bodyEl);
-          } catch (err) {
-            notify('error', err instanceof Error ? err.message : String(err));
-          }
-        }
-      });
-    });
-  }
+  window.addEventListener(PHUB_STATE_CHANGED_EVENT, handleExternalStateChange);
 
   // ==================== Tab 2: AI 生成与润色 ====================
   function renderContextReferencesPanel(curSettings, charName) {
@@ -1961,7 +1180,7 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
                   <input type="checkbox" id="phub-weaver-align-schema" ${curSettings.weaver.alignSchemaInRefine ? 'checked' : ''} />
                   <span>以内置 YAML 模板为基础严格对齐键名并丰满缺失字段</span>
                 </label>`
-              : `<span class="phub-muted" style="font-size:0.8rem;">优先级：你的明确要求（最优先）➜ 严格锁定内置 YAML 模板并主动丰满 ➜ 已勾选参考源（关窗后后台继续生成）</span>`
+              : `<span class="phub-muted" style="font-size:0.8rem;">优先级：你的明确要求（最优先）➜ 严格锁定内置 YAML 模板并主动丰满 ➜ 已勾选参考源（后台可继续生成）</span>`
           }
         </div>
         <div class="phub-toolbar-group">
@@ -1981,9 +1200,9 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
       <div class="phub-field" style="margin-top:10px;">
         <div class="phub-between">
           <label>生成 / 合并结果编辑区（支持直接手动微调文字，也可在下方继续追加 AI 调整要求）</label>
-          <span class="phub-muted" id="phub-weaver-charcount">${state.weaverOutput.length} 字</span>
+          <span class="phub-muted phub-num" id="phub-weaver-charcount">${state.weaverOutput.length} 字</span>
         </div>
-        <textarea class="phub-textarea phub-output-area" id="phub-weaver-output" rows="10" placeholder="AI 生成或润色后的完整人设将实时流式输出至此处（即使关闭窗口，也会在后台继续生成并自动保存）...">${escapeHtml(state.weaverOutput)}</textarea>
+        <textarea class="phub-textarea phub-output-area" id="phub-weaver-output" rows="10" placeholder="AI 生成或润色后的完整人设将实时流式输出至此处（即使收起面板，也会在后台继续生成并自动保存）...">${escapeHtml(state.weaverOutput)}</textarea>
       </div>
 
       ${followUpHtml}
@@ -2021,7 +1240,6 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
       </div>
     `;
 
-    // 绑定模式切换
     bodyEl.querySelectorAll('[data-wmode]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.weaverMode = btn.getAttribute('data-wmode') || 'generate';
@@ -2034,7 +1252,6 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
       });
     });
 
-    // 绑定输入实时缓存（防误关丢失）
     bodyEl.querySelector('#phub-weaver-prompt')?.addEventListener('input', (e) => {
       state.weaverInput = e.target.value;
       curSettings.weaver.lastPrompt = state.weaverInput;
@@ -2075,7 +1292,6 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
       saveSettings('weaver-align-schema');
     });
 
-    // 绑定剧情与角色参考源控件
     bodyEl.querySelector('#phub-ctx-char')?.addEventListener('change', (e) => {
       curSettings.weaver.includeCharContext = e.target.checked;
       saveSettings('weaver-ctx-char');
@@ -2148,7 +1364,6 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
       state.selectedWorldBook = e.target.value;
     });
 
-    // 绑定所有点击按钮动作
     bodyEl.querySelectorAll('[data-action]').forEach((el) => {
       const action = el.getAttribute('data-action');
       if (action === 'toggle-wi-entry') return;
@@ -2287,14 +1502,14 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
                   ? `已更新并启用「${res.variant.name}」（切至未关联角色将自动恢复默认通用原版）`
                   : `已存为「${res.variant.name}」并立即覆盖生效（切至未关联角色将自动恢复默认通用原版）`
               );
-              renderWeaverTab(bodyEl);
+              render();
             } catch (err) {
               notify('error', err instanceof Error ? err.message : String(err));
             }
           } else {
-            // 当前未打开角色卡时，跳转至版本管理面板并预填结果，供用户手动勾选关联角色
             const key = normalizePersonaKey(snap.activeAvatar);
             state.tab = 'personas';
+            state.mobilePersonasSub = 'current';
             curSettings.ui.lastTab = 'personas';
             state.managingVariantsKey = key;
             state.editingVariantDraft = {
@@ -2326,7 +1541,7 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
           } else {
             notify('success', `已覆盖更新「${snap.activeName}」的默认通用原版`);
           }
-          renderWeaverTab(bodyEl);
+          render();
         } else if (action === 'save-manual-draft') {
           if (!state.weaverOutput.trim()) {
             notify('warning', '当前结果为空');
@@ -2469,8 +1684,12 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
       ${builtinSectionHtml}
 
       <div class="phub-subpanel">
-        <div class="phub-subpanel-title">界面外观与原生面板增强</div>
+        <div class="phub-subpanel-title">界面外观与原生面板接管</div>
         <div class="phub-form-grid">
+          <label class="phub-checkbox-inline" style="font-weight:600;">
+            <input type="checkbox" id="phub-ui-takeover-native" ${curSettings.ui.takeoverNativePanel ? 'checked' : ''} />
+            <span>完整接管酒馆原生「用户设定」抽屉界面（电脑双栏主控 + 360px 手机端自适应，推荐）</span>
+          </label>
           <div class="phub-field-row">
             <div class="phub-field">
               <label>工作台配色主题</label>
@@ -2481,17 +1700,17 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
               </select>
             </div>
             <div class="phub-field">
-              <label>弹窗背景不透明度兜底：<span id="phub-opacity-val">${escapeHtml(curSettings.ui.modalOpacity ?? 96)}%</span>（防透明 UI 透字）</label>
+              <label>背景不透明度兜底：<span id="phub-opacity-val">${escapeHtml(curSettings.ui.modalOpacity ?? 96)}%</span>（防透明 UI 透字）</label>
               <input type="range" min="80" max="100" step="1" id="phub-ui-opacity" value="${escapeHtml(curSettings.ui.modalOpacity ?? 96)}" />
             </div>
           </div>
           <label class="phub-checkbox-inline">
             <input type="checkbox" id="phub-ui-enhance-native" ${curSettings.ui.enhanceNativePanel ? 'checked' : ''} />
-            <span>在酒馆原生 User Persona 面板顶部注入快捷搜索与标签筛选栏</span>
+            <span>未启用完整接管时，在原生用户面板顶部注入搜索与标签筛选栏</span>
           </label>
           <label class="phub-checkbox-inline">
             <input type="checkbox" id="phub-ui-show-drawer" ${curSettings.ui.showTweakerDrawer ? 'checked' : ''} />
-            <span>在酒馆原生人设描述框下方显示「Persona 设定微调」快捷状态抽屉</span>
+            <span>未启用完整接管时，在原生人设描述框下方显示「设定微调」状态抽屉</span>
           </label>
         </div>
       </div>
@@ -2500,12 +1719,18 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
         <div class="phub-subpanel-title">全量数据备份与恢复</div>
         <div class="phub-action-bar">
           <button type="button" class="phub-btn" data-action="export-all-backup">
-            <span class="fa-solid fa-file-export"></span> 导出全部插件配置（多版本/标签/草稿/微调补丁）
+            <span class="fa-solid fa-file-export"></span> 导出插件配置（专属多版本/标签/草稿/微调补丁）
           </button>
           <label class="phub-btn phub-clickable">
-            <span class="fa-solid fa-file-import"></span> 从备份文件恢复
+            <span class="fa-solid fa-file-import"></span> 从插件备份恢复
             <input type="file" id="phub-import-all-file" accept=".json" style="display:none;" />
           </label>
+          <button type="button" class="phub-btn" data-action="native-backup-settings">
+            <span class="fa-solid fa-download"></span> 酒馆原生人设导出备份
+          </button>
+          <button type="button" class="phub-btn" data-action="native-restore-settings">
+            <span class="fa-solid fa-upload"></span> 酒馆原生人设导入恢复
+          </button>
         </div>
       </div>
     `;
@@ -2527,6 +1752,18 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
       });
     });
 
+    bodyEl.querySelector('#phub-ui-takeover-native')?.addEventListener('change', (e) => {
+      curSettings.ui.takeoverNativePanel = e.target.checked;
+      state.temporaryNativeFallback = false;
+      saveSettings('ui-takeover-native');
+      window.dispatchEvent(
+        new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'takeover-toggled' } })
+      );
+      if (mode === 'modal') {
+        render();
+      }
+    });
+
     bodyEl.querySelector('#phub-ui-theme')?.addEventListener('change', (e) => {
       curSettings.ui.theme = e.target.value;
       saveSettings('ui-theme');
@@ -2538,7 +1775,7 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
       curSettings.ui.modalOpacity = val;
       const label = bodyEl.querySelector('#phub-opacity-val');
       if (label) label.textContent = `${val}%`;
-      applyAdaptiveThemeVars(overlay, curSettings.ui);
+      applyAdaptiveThemeVars(hostEl, curSettings.ui);
     });
 
     bodyEl.querySelector('#phub-ui-opacity')?.addEventListener('change', () => {
@@ -2565,6 +1802,9 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
         Object.assign(curSettings, deepClone(normalized));
         saveSettings('full-backup-restored');
         notify('success', '全量备份配置已恢复');
+        window.dispatchEvent(
+          new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'takeover-toggled' } })
+        );
         render();
       } catch (err) {
         notify('error', `备份文件解析失败：${err instanceof Error ? err.message : String(err)}`);
@@ -2742,12 +1982,197 @@ export function openPersonaHubModal(initialTab = '', subOption = '') {
           a.download = `st-persona-hub-backup-${new Date().toISOString().slice(0, 10)}.json`;
           a.click();
           URL.revokeObjectURL(url);
+        } else if (action === 'native-backup-settings') {
+          if (!triggerNativePersonasBackup()) {
+            notify('warning', '未检测到酒馆原生人设备份按钮');
+          }
+        } else if (action === 'native-restore-settings') {
+          if (!triggerNativePersonasRestore()) {
+            notify('warning', '未检测到酒馆原生人设恢复按钮');
+          }
         }
       });
     });
   }
 
-  document.body.appendChild(overlay);
-  if (state.tab === 'weaver') refreshWorldBooksAndEntries();
+  const hooks = {
+    onFullRender: () => {
+      if (!destroyed && hostEl.isConnected) {
+        syncDomInputsBeforeUnmount();
+        render();
+      }
+    },
+    onSafeRefresh: () => {
+      if (destroyed || !hostEl.isConnected) return;
+      const activeEl = document.activeElement;
+      const focusedInsideInput =
+        activeEl &&
+        hostEl.contains(activeEl) &&
+        (activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'SELECT');
+      if (focusedInsideInput) return;
+      render();
+    },
+    onRefreshWorldBooks: () => {
+      if (!destroyed && hostEl.isConnected) {
+        refreshWorldBooksAndEntries();
+      }
+    },
+    onStreamDelta: (fullText) => {
+      if (destroyed || !hostEl.isConnected || state.tab !== 'weaver') return;
+      const ta = hostEl.querySelector('#phub-weaver-output');
+      if (ta) {
+        ta.value = fullText;
+        ta.scrollTop = ta.scrollHeight;
+      }
+      const cnt = hostEl.querySelector('#phub-weaver-charcount');
+      if (cnt) cnt.textContent = `${fullText.length} 字`;
+    },
+    unmount: () => {
+      if (destroyed) return;
+      destroyed = true;
+      syncDomInputsBeforeUnmount();
+      saveSettings(`${mode}-unmount-autosave`);
+      tweakerInstance?.unmount?.();
+      tweakerInstance = null;
+      window.removeEventListener(PHUB_STATE_CHANGED_EVENT, handleExternalStateChange);
+    },
+  };
+
+  if (state.tab === 'weaver') {
+    refreshWorldBooksAndEntries();
+  }
   render();
+
+  return hooks;
+}
+
+/**
+ * 将 Persona Hub 工作台直接内嵌挂载到酒馆原生 `#persona-management-block` 容器内
+ */
+export function mountInlinePersonaHubWorkspace(hostEl) {
+  if (typeof document === 'undefined' || !hostEl) return null;
+  if (activeInlineEl === hostEl && activeInlineHooks && hostEl.childElementCount > 0) {
+    activeInlineHooks.onSafeRefresh();
+    return activeInlineHooks;
+  }
+
+  if (activeInlineHooks) {
+    activeInlineHooks.unmount();
+    activeInlineHooks = null;
+    activeInlineEl = null;
+  }
+
+  activeInlineEl = hostEl;
+  activeInlineHooks = createWorkspaceController(hostEl, { mode: 'inline' });
+  return activeInlineHooks;
+}
+
+export function refreshInlinePersonaHubWorkspace() {
+  activeInlineHooks?.onSafeRefresh?.();
+}
+
+export function unmountInlinePersonaHubWorkspace() {
+  if (activeInlineHooks) {
+    activeInlineHooks.unmount();
+    activeInlineHooks = null;
+  }
+  if (activeInlineEl) {
+    activeInlineEl.innerHTML = '';
+    activeInlineEl = null;
+  }
+}
+
+/**
+ * 打开 Persona Hub 工作台：
+ * - 若启用了「完整接管酒馆原生用户设定抽屉」，自动展开酒馆原生 `#PersonaManagement` 抽屉并定位到目标分页；
+ * - 若未启用接管或处于临时「原生界面」模式，则打开独立防误关弹窗。
+ */
+export function openPersonaHubModal(initialTab = '', subOption = '') {
+  if (typeof document === 'undefined') return;
+  applyNavigationIntent(initialTab, subOption);
+
+  const settings = getSettings();
+  const nativeDrawer = document.getElementById('PersonaManagement');
+  const useInlineTakeover =
+    settings.ui.takeoverNativePanel &&
+    !hubSession.temporaryNativeFallback &&
+    Boolean(nativeDrawer);
+
+  if (useInlineTakeover && nativeDrawer) {
+    // 若同时开着旧独立弹窗则先卸载
+    if (activeModalHooks) {
+      activeModalHooks.unmount();
+      activeModalHooks = null;
+    }
+    if (activeModalEl) {
+      activeModalEl.remove();
+      activeModalEl = null;
+    }
+
+    // 若酒馆顶部 #PersonaManagement 抽屉当前处于关闭状态，模拟点击抽屉开关将其优雅展开
+    if (nativeDrawer.classList.contains('closedDrawer')) {
+      const drawerToggle =
+        document.querySelector('#persona-management-button .drawer-icon') ||
+        document.querySelector('#persona-management-button .drawer-toggle');
+      if (drawerToggle instanceof HTMLElement) {
+        drawerToggle.click();
+      } else {
+        nativeDrawer.classList.remove('closedDrawer');
+        nativeDrawer.classList.add('openDrawer');
+      }
+    }
+
+    window.dispatchEvent(
+      new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'ensure-takeover-mounted' } })
+    );
+    if (hubSession.tab === 'weaver') {
+      activeInlineHooks?.onRefreshWorldBooks?.();
+    }
+    activeInlineHooks?.onFullRender?.();
+    return;
+  }
+
+  // 独立弹窗兜底模式（点击外部遮罩绝不关闭，仅点右上角 × 关闭）
+  if (activeModalHooks) {
+    activeModalHooks.unmount();
+    activeModalHooks = null;
+  }
+  if (activeModalEl) {
+    activeModalEl.remove();
+    activeModalEl = null;
+  }
+
+  const overlay = document.createElement('div');
+  overlay.className = 'phub-modal-overlay';
+  overlay.dataset.theme = settings.ui.theme || 'st';
+  activeModalEl = overlay;
+
+  overlay.addEventListener('mousedown', (e) => {
+    if (e.target === overlay) e.stopPropagation();
+  });
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) e.stopPropagation();
+  });
+
+  function closeModal() {
+    if (activeModalHooks) {
+      activeModalHooks.unmount();
+      activeModalHooks = null;
+    }
+    if (activeModalEl === overlay) {
+      activeModalEl = null;
+    }
+    overlay.remove();
+    if (hubSession.weaverLoading || isTweakerAiRunning()) {
+      notify('info', 'AI 任务正在后台继续生成，完成后会自动通知并保存结果');
+    }
+  }
+
+  document.body.appendChild(overlay);
+  activeModalHooks = createWorkspaceController(overlay, {
+    mode: 'modal',
+    onClose: closeModal,
+  });
 }
