@@ -566,37 +566,12 @@
 
 /* ============================================================================
  * 方案 A · 无损接管酒馆原生 #PersonaManagement 用户设定抽屉 + 双端自适应工作台
+ * 关键准则：绝不覆盖 #PersonaManagement 外框的原生 width / max-width / margin / left / right / padding / max-height，
+ *          100% 沿用酒馆与当前美化主题的顶栏下拉抽屉宽度（--sheldWidth）与左右边缘像素级对齐！
  * ============================================================================ */
 
-html body #PersonaManagement.phub-drawer-takeover:not(.closedDrawer) {
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: calc(100dvh - var(--topBarBlockSize, 48px) - 10px) !important;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
-  box-sizing: border-box !important;
-}
-
-@media (min-width: 820px) {
-  html body:not(.movingUI) #PersonaManagement.phub-drawer-takeover:not(.closedDrawer) {
-    width: min(1040px, calc(100vw - 24px)) !important;
-    max-width: calc(100vw - 24px) !important;
-    margin-inline: auto !important;
-    padding: 10px 12px !important;
-  }
-
-  html body.movingUI #PersonaManagement.phub-drawer-takeover:not(.closedDrawer) {
-    min-width: min(780px, calc(100vw - 24px));
-    padding: 10px 12px !important;
-  }
-}
-
-@media (max-width: 819px) {
-  html body #PersonaManagement.phub-drawer-takeover:not(.closedDrawer) {
-    width: 100% !important;
-    max-width: 100vw !important;
-    padding: 6px 8px !important;
-  }
+#PersonaManagement.phub-drawer-takeover:not(.closedDrawer) {
+  overflow-x: hidden;
 }
 
 /* 接管激活时仅隐藏 #PersonaManagement 其余原生直接子节点（保留全部原生 DOM 节点供头像裁切/上传/备份调用） */
@@ -632,22 +607,29 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   flex: 1 1 100% !important;
   grid-column: 1 / -1 !important;
   width: 100% !important;
+  max-width: 100% !important;
   min-width: 0 !important;
-  height: auto !important;
-  max-height: none !important;
   opacity: 1 !important;
   visibility: visible !important;
   box-sizing: border-box !important;
+  container-type: inline-size;
+  container-name: phubroot;
   color: var(--phub-text);
 }
 
 .phub-inline-shell {
   width: 100%;
+  max-width: 100%;
+  height: var(--phub-inline-target-h, min(58dvh, 496px));
+  min-height: 300px;
+  max-height: calc(100dvh - var(--topBarBlockSize, 48px) - 24px);
   background: var(--phub-bg);
   color: var(--phub-text);
   border: 1px solid var(--phub-border);
-  border-radius: 11px;
+  border-radius: 10px;
   overflow: hidden;
+  resize: vertical;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
 }
@@ -656,10 +638,20 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
+  gap: 8px;
+  padding: 7px 12px;
   border-bottom: 1px solid var(--phub-border);
   background: var(--phub-header-bg);
+  flex-shrink: 0;
+}
+
+.phub-inline-shell > .phub-main-tabs {
+  padding: 4px 12px 0;
+}
+
+.phub-inline-shell .phub-main-tab {
+  padding: 6px 11px;
+  font-size: 0.84rem;
 }
 
 .phub-inline-title-wrap {
@@ -671,14 +663,14 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-inline-title {
-  font-size: 0.98rem;
+  font-size: 0.94rem;
   font-weight: 700;
   color: var(--phub-text);
   white-space: nowrap;
 }
 
 .phub-inline-active-sub {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--phub-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -693,28 +685,80 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 .phub-inline-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-shrink: 0;
 }
 
 .phub-inline-body {
-  padding: 12px 14px;
-  max-height: calc(100dvh - 160px);
+  flex: 1;
+  min-height: 0;
+  padding: 9px 11px;
   overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
-/* ==================== 方案 A 主工作区（电脑双栏同屏 / 手机单栏解耦） ==================== */
+/* ==================== 方案 A 主工作区（电脑双栏同屏分栏内滚 / 手机单栏解耦） ==================== */
 .phub-a-studio {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(320px, 0.95fr);
-  gap: 14px;
+  grid-template-columns: minmax(0, 1.04fr) minmax(290px, 0.96fr);
+  gap: 11px;
   align-items: start;
+}
+
+@media (min-width: 761px) {
+  .phub-inline-body > .phub-a-studio {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    align-items: stretch;
+  }
+
+  .phub-inline-body .phub-a-left {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .phub-inline-body .phub-a-roster-scroll {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  .phub-inline-body .phub-a-right {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+
+  .phub-inline-body .phub-a-console-card {
+    flex: 1;
+    min-height: min-content;
+  }
+
+  .phub-inline-body .phub-a-editor-wrap {
+    flex: 1;
+    min-height: 112px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .phub-inline-body .phub-a-desc-ta {
+    flex: 1;
+    min-height: 100px;
+  }
 }
 
 .phub-a-left {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 7px;
   min-width: 0;
 }
 
@@ -740,8 +784,8 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-seg-btn {
-  padding: 4px 10px;
-  min-height: 26px;
+  padding: 3px 10px;
+  min-height: 25px;
   border: none;
   border-radius: 5px;
   background: transparent;
@@ -781,12 +825,12 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-tagbtn {
-  padding: 4px 9px;
+  padding: 3px 8px;
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--phub-muted);
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -807,36 +851,30 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-count {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   color: var(--phub-muted);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .phub-a-roster-scroll {
-  max-height: min(65vh, 570px);
+  max-height: min(58vh, 510px);
   overflow-y: auto;
   padding-right: 2px;
 }
 
-/* ---------- 布局 1：列表格式（头像 + 单行名字 + 单行精简备注，零正文堆砌，零名字竖折） ---------- */
+/* ---------- 布局 1：列表格式（容器自适应列宽：宽栏双列 / 窄 --sheldWidth 自动单列不挤压） ---------- */
 .phub-a-list-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-
-@media (max-width: 960px) {
-  .phub-a-list-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  gap: 6px;
 }
 
 .phub-a-list-card {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 7px 9px;
   border-radius: 8px;
   border: 1px solid var(--phub-border);
   background: var(--phub-surface);
@@ -856,8 +894,8 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-list-ava {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 8px;
   object-fit: cover;
   flex-shrink: 0;
@@ -870,7 +908,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .phub-a-list-top {
@@ -882,7 +920,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-list-name {
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--phub-text);
   white-space: nowrap;
@@ -892,7 +930,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-list-stat {
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   font-weight: 600;
   color: var(--phub-accent-ink);
   white-space: nowrap;
@@ -900,24 +938,24 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-list-sub {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: var(--phub-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* ---------- 布局 2：纯头像模式（仅正方形头像 + 单行名字，无任何介绍/备注文字） ---------- */
+/* ---------- 布局 2：头像模式（正方形头像 + 单行名字 + 单行备注/关键状态基础信息） ---------- */
 .phub-a-avatar-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
-  gap: 9px;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 8px;
 }
 
 .phub-a-avatar-tile {
   display: flex;
   flex-direction: column;
-  padding: 5px;
+  padding: 5px 5px 6px;
   border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
@@ -959,14 +997,32 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 
 .phub-a-tile-name {
   margin-top: 5px;
-  font-size: 0.79rem;
+  font-size: 0.78rem;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--phub-text);
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   width: 100%;
+}
+
+.phub-a-tile-sub {
+  margin-top: 1px;
+  min-height: 14px;
+  font-size: 0.71rem;
+  line-height: 1.25;
+  color: var(--phub-muted);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+
+.phub-a-avatar-tile.is-active .phub-a-tile-sub {
+  color: color-mix(in srgb, var(--phub-accent-ink) 78%, var(--phub-muted));
 }
 
 .phub-a-mobile-more {
@@ -978,24 +1034,25 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   border: 1px solid var(--phub-border);
   border-radius: 10px;
   background: var(--phub-surface);
-  padding: 13px 14px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  box-sizing: border-box;
 }
 
 .phub-a-id-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
 .phub-a-ava-box {
   position: relative;
-  width: 52px;
-  height: 52px;
-  border-radius: 10px;
+  width: 46px;
+  height: 46px;
+  border-radius: 9px;
   overflow: hidden;
   flex-shrink: 0;
   cursor: pointer;
@@ -1016,7 +1073,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   padding: 2px 0;
   background: rgba(0, 0, 0, 0.68);
   color: #fff;
-  font-size: 0.67rem;
+  font-size: 0.65rem;
   text-align: center;
   opacity: 0;
   transition: opacity 0.14s ease;
@@ -1031,7 +1088,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .phub-a-id-namerow {
@@ -1043,7 +1100,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-console-name {
-  font-size: 1.02rem;
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--phub-text);
   white-space: nowrap;
@@ -1052,7 +1109,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-id-note {
-  font-size: 0.79rem;
+  font-size: 0.77rem;
   color: var(--phub-muted);
   cursor: pointer;
   white-space: nowrap;
@@ -1070,7 +1127,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   border-radius: 5px;
   background: transparent;
   color: var(--phub-muted);
-  font-size: 0.77rem;
+  font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -1090,8 +1147,8 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  padding-bottom: 9px;
+  gap: 5px;
+  padding-bottom: 7px;
   border-bottom: 1px solid var(--phub-border);
 }
 
@@ -1102,7 +1159,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-inline-box {
-  padding: 10px 11px;
+  padding: 9px 10px;
   border-radius: 8px;
   border: 1px solid var(--phub-border);
   background: var(--phub-input-bg);
@@ -1124,17 +1181,17 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 .phub-a-lock-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 5px;
 }
 
 .phub-a-lock-btn {
-  min-height: 34px;
-  padding: 6px 8px;
+  min-height: 30px;
+  padding: 4px 7px;
   border-radius: 7px;
   border: 1px solid var(--phub-border);
   background: var(--phub-input-bg);
   color: var(--phub-muted);
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -1162,8 +1219,8 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 .phub-a-variant-box {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: 5px;
+  padding: 6px 9px;
   border-radius: 8px;
   border: 1px solid var(--phub-border);
   background: var(--phub-input-bg);
@@ -1176,13 +1233,13 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-var-opt {
-  min-height: 31px;
-  padding: 5px 8px;
+  min-height: 28px;
+  padding: 4px 8px;
   border-radius: 6px;
   border: 1px solid var(--phub-border);
   background: var(--phub-surface);
   color: var(--phub-muted);
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -1210,30 +1267,30 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 .phub-a-editor-wrap {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .phub-a-desc-ta {
-  min-height: 190px;
-  font-size: 0.85rem;
-  line-height: 1.55;
+  min-height: 120px;
+  font-size: 0.84rem;
+  line-height: 1.52;
 }
 
 .phub-a-adv-bar {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
   border-top: 1px solid var(--phub-border);
-  padding-top: 8px;
+  padding-top: 6px;
 }
 
 .phub-a-adv-toggle {
   width: 100%;
-  padding: 4px 2px;
+  padding: 3px 2px;
   border: none;
   background: transparent;
   color: var(--phub-muted);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1246,14 +1303,43 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   color: var(--phub-text);
 }
 
+/* 当宿主顶栏/MovingUI 面板宽度较窄（<= 640px）时，桌面端也自动降级为单栏防横向溢出 */
+@container phubroot (max-width: 640px) {
+  .phub-inline-body > .phub-a-studio {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+
+  .phub-inline-body .phub-a-left,
+  .phub-inline-body .phub-a-right {
+    height: auto;
+    overflow: visible;
+  }
+
+  .phub-inline-body .phub-a-roster-scroll {
+    max-height: 210px;
+    overflow-y: auto;
+  }
+
+  .phub-hide-xs {
+    display: none !important;
+  }
+}
+
 /* ==================== 360px 手机端解耦视图与底部半屏操作抽屉 ==================== */
 @media (max-width: 760px) {
   .phub-hide-xs {
     display: none !important;
   }
 
+  .phub-inline-shell {
+    height: var(--phub-inline-target-h, min(72dvh, 540px));
+    resize: none;
+  }
+
   .phub-inline-header {
-    padding: 8px 10px;
+    padding: 7px 10px;
   }
 
   .phub-inline-active-sub {
@@ -1262,8 +1348,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   }
 
   .phub-inline-body {
-    padding: 10px;
-    max-height: calc(100dvh - 135px);
+    padding: 9px 10px;
   }
 
   .phub-a-studio {
@@ -1281,6 +1366,10 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   .phub-a-roster-scroll {
     max-height: none;
     overflow-y: visible;
+  }
+
+  .phub-a-list-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .phub-a-list-card {

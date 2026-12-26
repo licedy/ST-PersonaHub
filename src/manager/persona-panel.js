@@ -52,6 +52,8 @@ let lastAvatarSignature = '';
 let lastDrawerOpenState = false;
 let remountTimer = null;
 let avatarRefreshTimer = null;
+let resizeBoundsTimer = null;
+let windowResizeBound = false;
 let renderEnhancerBarFn = null;
 
 function computeNativeAvatarSignature(avatarBlock) {
@@ -89,6 +91,68 @@ function setNativeDrawerChildrenHidden(drawer, hidden) {
 }
 
 /**
+ * 在不篡改 #PersonaManagement 原生外框宽度、左右对齐位置与最大高度的前提下，
+ * 动态采样宿主抽屉的可用内容高度并写入 --phub-inline-target-h，
+ * 既保持顶栏下拉面板合理的半屏高度比例，又避免宿主外层出现双重滚动条。
+ */
+function syncNativeDrawerBounds(drawer, takeoverRoot) {
+  if (typeof window === 'undefined' || !drawer || !takeoverRoot) return;
+  if (drawer.classList.contains('closedDrawer')) return;
+
+  const cs = window.getComputedStyle(drawer);
+  const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const borderY =
+    cs.boxSizing === 'border-box'
+      ? (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0)
+      : 0;
+  const chromeY = padY + borderY;
+
+  // MovingUI 自由浮动面板模式下，优先跟随用户拖拽设定的窗口高度
+  if (
+    document.body?.classList.contains('movingUI') &&
+    drawer.style.height &&
+    drawer.clientHeight > 200
+  ) {
+    const movingInnerH = Math.max(280, Math.floor(drawer.clientHeight - padY - 2));
+    takeoverRoot.style.setProperty('--phub-inline-target-h', `${movingInnerH}px`);
+    return;
+  }
+
+  const vh = window.innerHeight || 820;
+  const vw = window.innerWidth || 1200;
+  let targetH =
+    vw <= 760
+      ? Math.round(Math.min(vh * 0.72, 540))
+      : Math.round(Math.min(vh * 0.58, 496));
+
+  const rawMaxH = parseFloat(cs.maxHeight);
+  if (Number.isFinite(rawMaxH) && rawMaxH > 200) {
+    const maxInnerH = Math.floor(rawMaxH - chromeY - 2);
+    if (maxInnerH > 240) {
+      targetH = Math.min(targetH, maxInnerH);
+    }
+  }
+
+  targetH = Math.max(300, targetH);
+  takeoverRoot.style.setProperty('--phub-inline-target-h', `${targetH}px`);
+}
+
+function ensureWindowResizeBoundsListener() {
+  if (windowResizeBound || typeof window === 'undefined') return;
+  windowResizeBound = true;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeBoundsTimer);
+    resizeBoundsTimer = setTimeout(() => {
+      const drawer = document.getElementById('PersonaManagement');
+      const rootEl = document.getElementById('phub-native-takeover-root');
+      if (drawer && rootEl && drawer.classList.contains('phub-drawer-takeover')) {
+        syncNativeDrawerBounds(drawer, rootEl);
+      }
+    }, 90);
+  });
+}
+
+/**
  * 同步酒馆原生 `#PersonaManagement` 抽屉的「接管模式 ⇄ 原生界面（独立入口模式）」状态
  */
 export function syncNativeDrawerTakeover() {
@@ -121,6 +185,8 @@ export function syncNativeDrawerTakeover() {
     }
     takeoverRoot.style.display = '';
     setNativeDrawerChildrenHidden(drawer, true);
+    ensureWindowResizeBoundsListener();
+    syncNativeDrawerBounds(drawer, takeoverRoot);
     mountInlinePersonaHubWorkspace(takeoverRoot);
     return true;
   }
@@ -729,10 +795,14 @@ function bindNativeDrawerOpenObserver() {
     lastDrawerOpenState = isOpenNow;
 
     if (isOpenNow) {
-      // 用户点击酒馆顶部图标展开 #PersonaManagement 时，立即同步接管/原生状态并刷新主题与快照
+      // 用户点击酒馆顶部图标展开 #PersonaManagement 时，立即同步接管/原生状态并校准下拉面板可用高度与快照
       syncNativeDrawerTakeover();
       if (getSettings().ui.takeoverNativePanel && !isTemporaryNativeFallback()) {
         refreshInlinePersonaHubWorkspace();
+        requestAnimationFrame(() => {
+          const rootEl = document.getElementById('phub-native-takeover-root');
+          if (rootEl) syncNativeDrawerBounds(drawer, rootEl);
+        });
       } else {
         renderEnhancerBarFn?.();
       }

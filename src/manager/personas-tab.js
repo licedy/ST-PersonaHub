@@ -6,7 +6,7 @@
  * 2. 360px 手机端自动解耦为顶部「当前」与「人设库」两个独立单屏视图，人设库支持底部半屏操作抽屉（Bottom Sheet），大触控区零拥挤；
  * 3. 人设库支持一键切换两种零废话布局：
  *    - 「列表」模式：头像 + 单行名字 + 单行备注/状态（零大段 YAML 正文堆砌、零字数噪音、零名字竖排折行）；
- *    - 「头像」模式：纯粹正方形头像 + 单行名字，无任何多余介绍文字；
+ *    - 「头像」模式：正方形头像 + 单行名字 + 单行最基础信息（优先展示备注，辅以极简关键绑定/专属状态，零长段介绍堆砌）；
  * 4. 100% 完整保留并升级酒馆原生前台功能：
  *    - 锁定聊天 / 锁定角色 / 设为默认 三大原生绑定开关；
  *    - 上传新头像创建（保留原生裁切框）、更换当前头像（保留原生裁切框）、新建文本人设、重命名、备注、自定义分组标签、复制人设（含头像克隆）、两步防误触删除；
@@ -102,6 +102,35 @@ function buildCleanRightStatus(item) {
   else if (item.isDefault) flags.push('默认');
   else if (item.meta.pinned) flags.push('置顶');
   return flags.join(' · ');
+}
+
+/**
+ * 生成「头像」模式名字下方的单行最基础信息（优先展示用户添加的备注，辅以极简关键状态，无冗余「未设备注」刷屏）
+ */
+function buildAvatarTileBasicInfo(item) {
+  const noteText = (item.meta.note || item.title || '').trim();
+  const vs = item.vState;
+  let statusTag = '';
+  if (item.isActive && vs.mode === 'variant' && vs.activeVariant) {
+    statusTag = noteText ? '专属生效' : vs.activeVariant.name;
+  } else if (item.isChatLocked) {
+    statusTag = '锁聊天';
+  } else if (item.isBoundToCurrentChar) {
+    statusTag = '锁角色';
+  } else if (item.isDefault) {
+    statusTag = '默认';
+  } else if (vs.variants.length > 0) {
+    statusTag = noteText ? `专属×${vs.variants.length}` : `专属版 ${vs.variants.length}`;
+  } else if (item.connectionsCount > 0) {
+    statusTag = noteText ? `绑${item.connectionsCount}角` : `绑 ${item.connectionsCount} 角色`;
+  } else if (!noteText && item.meta.tags.length > 0) {
+    statusTag = item.meta.tags[0];
+  }
+
+  if (noteText && statusTag && statusTag !== noteText) {
+    return `${noteText} · ${statusTag}`;
+  }
+  return noteText || statusTag || '';
 }
 
 export function renderPersonasStudioTab(bodyEl, ctxHooks) {
@@ -256,21 +285,24 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
       </div>
     `;
   } else if (viewMode === 'avatar') {
-    // 纯头像模式：只有正方形头像 + 单行名字，绝无后面任何介绍文字！
+    // 头像模式：正方形头像 + 单行名字 + 单行备注/关键绑定状态基础信息（零长段设定正文堆砌）
     rosterBodyHtml = `
       <div class="phub-a-avatar-grid">
         ${filtered
-          .map(
-            (p) => `
-          <div class="phub-a-avatar-tile ${p.isActive ? 'is-active' : ''}" data-act="select-persona" data-id="${escapeHtml(p.avatarId)}" title="${escapeHtml(p.name)}${p.meta.note || p.title ? ` (${p.meta.note || p.title})` : ''}">
+          .map((p) => {
+            const tileSub = buildAvatarTileBasicInfo(p);
+            const fullTip = `${p.name} — ${buildCleanListSubtitle(p)}`;
+            return `
+          <div class="phub-a-avatar-tile ${p.isActive ? 'is-active' : ''}" data-act="select-persona" data-id="${escapeHtml(p.avatarId)}" title="${escapeHtml(fullTip)}">
             <div class="phub-a-tile-img-wrap">
               <img class="phub-a-tile-img" src="${escapeHtml(p.thumbnailUrl)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.src='/img/user-default.png'" />
               <button type="button" class="phub-a-mobile-more is-tile" data-act="open-mobile-sheet" data-id="${escapeHtml(p.avatarId)}" aria-label="人设操作">⋯</button>
             </div>
             <div class="phub-a-tile-name">${escapeHtml(p.name)}</div>
+            <div class="phub-a-tile-sub">${tileSub ? escapeHtml(tileSub) : ''}</div>
           </div>
-        `
-          )
+        `;
+          })
           .join('')}
       </div>
     `;
@@ -310,7 +342,7 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
         </div>
         <div class="phub-a-view-seg" role="group" aria-label="布局切换">
           <button type="button" class="phub-a-seg-btn ${viewMode === 'list' ? 'is-active' : ''}" data-act="set-view" data-view="list" title="列表格式（头像+名字+单行备注）">列表</button>
-          <button type="button" class="phub-a-seg-btn ${viewMode === 'avatar' ? 'is-active' : ''}" data-act="set-view" data-view="avatar" title="纯头像模式（仅头像与名字）">头像</button>
+          <button type="button" class="phub-a-seg-btn ${viewMode === 'avatar' ? 'is-active' : ''}" data-act="set-view" data-view="avatar" title="头像模式（头像+名字+底部单行备注基础信息）">头像</button>
         </div>
         <button type="button" class="phub-btn phub-btn-xs" data-act="upload-new-avatar" title="上传图片创建新人设（调用酒馆原生头像裁切框）">
           <span class="fa-solid fa-upload"></span> 上传

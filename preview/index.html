@@ -240,7 +240,8 @@
     }
 
     .st-shell.is-desktop {
-      min-height: 690px;
+      min-height: 680px;
+      background: var(--page-bg);
     }
 
     .st-shell.is-mobile {
@@ -249,6 +250,49 @@
       margin: 0 auto;
       border-radius: 22px;
       border-width: 2px;
+      background: var(--page-bg);
+    }
+
+    .st-pulldown-drawer {
+      width: 100%;
+      background: var(--drawer-bg);
+      border-bottom: 1px solid var(--drawer-border);
+      box-shadow: 0 12px 28px rgba(32, 18, 26, 0.12);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .is-desktop .st-pulldown-drawer {
+      height: 492px;
+      resize: vertical;
+      min-height: 320px;
+      max-height: 610px;
+    }
+
+    .is-mobile .st-pulldown-drawer {
+      height: 525px;
+    }
+
+    .st-chat-underlay {
+      flex: 1;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      opacity: 0.78;
+      font-size: 12.5px;
+      color: var(--ink-2);
+      background: var(--page-bg);
+    }
+
+    .st-chat-msg {
+      background: var(--page-surface);
+      border: 1px solid var(--page-border);
+      border-radius: 9px;
+      padding: 9px 12px;
+      line-height: 1.55;
     }
 
     .st-native-topbar {
@@ -390,15 +434,16 @@
 
     .ph-body {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
-      padding: 13px 15px;
+      padding: 10px 13px;
       display: flex;
       flex-direction: column;
-      gap: 11px;
+      gap: 10px;
     }
 
     .is-mobile .ph-body {
-      padding: 10px;
+      padding: 9px 10px;
     }
 
     /* 左栏工具条 + 列表/头像分段切换器 */
@@ -570,12 +615,32 @@
       display: block;
     }
 
-    /* 方案 A 双栏主工作区 */
+    /* 方案 A 双栏主工作区（等高分栏独立内滚） */
     .split-studio {
+      flex: 1;
+      min-height: 0;
+      height: 100%;
       display: grid;
-      grid-template-columns: minmax(0, 1.06fr) minmax(320px, 0.94fr);
-      gap: 14px;
-      align-items: start;
+      grid-template-columns: minmax(0, 1.04fr) minmax(300px, 0.96fr);
+      gap: 11px;
+      align-items: stretch;
+    }
+
+    .split-left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .split-roster-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 2px;
     }
 
     /* 布局 1：列表格式 */
@@ -713,11 +778,28 @@
       margin-top: 5px;
       font-size: 12px;
       font-weight: 600;
+      line-height: 1.25;
       text-align: center;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       color: var(--ink-1);
+    }
+
+    .pure-tile-sub {
+      margin-top: 1px;
+      min-height: 14px;
+      font-size: 10.8px;
+      line-height: 1.25;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--ink-2);
+    }
+
+    .pure-avatar-tile.is-selected .pure-tile-sub {
+      color: var(--accent-ink);
     }
 
     .tile-more-btn {
@@ -742,10 +824,12 @@
       background: var(--drawer-surface);
       border: 1px solid var(--drawer-border);
       border-radius: 10px;
-      padding: 13px 14px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
+      min-height: 0;
+      overflow-y: auto;
     }
 
     .insp-head {
@@ -896,13 +980,14 @@
 
     .ph-desc-editor {
       width: 100%;
-      min-height: 176px;
+      min-height: 112px;
+      flex: 1;
       border-radius: 8px;
       border: 1px solid var(--drawer-border);
       background: var(--drawer-subtle);
-      padding: 9px 11px;
+      padding: 8px 10px;
       font-size: 12px;
-      line-height: 1.56;
+      line-height: 1.52;
       resize: vertical;
       outline: none;
     }
@@ -1058,7 +1143,7 @@
       <button type="button" class="wb-nav-btn is-active" data-view="both">双端同屏预览</button>
       <button type="button" class="wb-nav-btn" data-view="desktop">电脑宽屏抽屉</button>
       <button type="button" class="wb-nav-btn" data-view="mobile">360px 手机抽屉</button>
-      <button type="button" class="wb-nav-btn" data-layout-quick="toggle">切换列表 / 纯头像</button>
+      <button type="button" class="wb-nav-btn" data-layout-quick="toggle">切换列表 / 头像模式</button>
     </nav>
 
     <button type="button" class="ph-btn" id="theme-toggle-btn">切换暗夜深色</button>
@@ -1069,10 +1154,10 @@
     <div class="scheme-brief">
       <div class="scheme-brief-main">
         <div class="scheme-brief-title">
-          方案 A 正式实装版 (<span id="plugin-version">v0.1.6</span>) · 可选接管酒馆原生抽屉 / 不接管沿用独立弹窗入口 + 列表/纯头像双布局
+          方案 A 正式实装版 (<span id="plugin-version">v0.1.7</span>) · 100% 严丝合缝对齐顶栏下拉宽度与半屏高度比例 + 头像模式展示备注基础信息
         </div>
         <div class="scheme-brief-desc">
-          已修复原生抽屉嵌套层级导致的空白条问题；「是否接管原生界面」可自由开关（不接管时保持原生面板不变并沿用独立弹窗入口）。人设库支持「列表 ⇄ 纯头像」切换，完整集成重命名、备注与标签、复制、删除、换头像及三大原生锁定。
+          彻底移除对酒馆 #PersonaManagement 外框宽度与偏移的强行覆盖，下拉面板与顶栏左右边缘 0px 严丝合缝对齐；恢复自然的半屏下拉高度比例并采用左右等高分栏独立内滚；「头像模式」在名字下方展示单行备注与关键状态基础信息。
         </div>
       </div>
       <div class="entry-sim-bar">
@@ -1376,6 +1461,31 @@
       return parts.join(' · ') || '未设备注';
     }
 
+    function getAvatarTileBasicInfo(p, isSelected) {
+      const noteText = (p.note || '').trim();
+      const liveVar = p.variants.find((v) => v.enabled);
+      let statusTag = '';
+      if (isSelected && liveVar) {
+        statusTag = noteText ? '专属生效' : liveVar.name;
+      } else if (p.chatLocked) {
+        statusTag = '锁聊天';
+      } else if (p.boundChar === state.currentChar) {
+        statusTag = '锁角色';
+      } else if (p.isDefault) {
+        statusTag = '默认';
+      } else if (p.variants.length > 0) {
+        statusTag = noteText ? `专属×${p.variants.length}` : `专属版 ${p.variants.length}`;
+      } else if (p.boundChar) {
+        statusTag = noteText ? '绑1角' : `绑 ${p.boundChar}`;
+      } else if (!noteText && p.tags?.length) {
+        statusTag = p.tags[0];
+      }
+      if (noteText && statusTag && statusTag !== noteText) {
+        return `${noteText} · ${statusTag}`;
+      }
+      return noteText || statusTag || '';
+    }
+
     function renderFilterToolbar(totalCount) {
       const dynamicTags = getAllTags();
       const filterItems = ['全部', '同名 {{user}}', '含专属版', '已绑定', ...dynamicTags];
@@ -1422,13 +1532,15 @@
 
     function renderRosterItems(list, activeP, isMobile) {
       if (state.viewMode === 'avatar') {
-        // 纯头像模式：只有正方形头像和单行名字，没有任何后面介绍文字
+        // 头像模式：正方形头像 + 单行名字 + 单行备注/关键状态基础信息
         return `
           <div class="pure-avatar-grid">
             ${list
-              .map(
-                (p) => `
-              <div class="pure-avatar-tile ${p.id === activeP.id ? 'is-selected' : ''}" data-pick="${esc(p.id)}" data-device="${isMobile ? 'mobile' : 'desktop'}">
+              .map((p) => {
+                const isSel = p.id === activeP.id;
+                const tileSub = getAvatarTileBasicInfo(p, isSel);
+                return `
+              <div class="pure-avatar-tile ${isSel ? 'is-selected' : ''}" data-pick="${esc(p.id)}" data-device="${isMobile ? 'mobile' : 'desktop'}" title="${esc(p.name)} — ${esc(getPersonaCleanSubtitle(p))}">
                 <div class="pure-tile-box">
                   ${renderAvatarSvg(p)}
                   ${
@@ -1438,9 +1550,10 @@
                   }
                 </div>
                 <div class="pure-tile-name">${esc(p.name)}</div>
+                <div class="pure-tile-sub">${esc(tileSub)}</div>
               </div>
-            `
-              )
+            `;
+              })
               .join('')}
           </div>
         `;
@@ -1825,9 +1938,11 @@
       } else if (!isMobile && resolvedTab === 'main') {
         bodyHtml = `
           <div class="split-studio">
-            <div style="display:flex; flex-direction:column; gap:9px; min-width:0;">
+            <div class="split-left-col">
               ${renderFilterToolbar(list.length)}
-              ${renderRosterItems(list, activeP, false)}
+              <div class="split-roster-scroll">
+                ${renderRosterItems(list, activeP, false)}
+              </div>
             </div>
             ${renderInspectorPane(activeP)}
           </div>
@@ -1879,40 +1994,51 @@
           <div class="st-top-icons">
             <span class="st-top-ico">API</span>
             <span class="st-top-ico">世界书</span>
-            <span class="st-top-ico is-active">用户设定 (已接管)</span>
+            <span class="st-top-ico is-active">用户设定 ▼</span>
             <span class="st-top-ico">扩展</span>
           </div>
         </div>
 
-        <div class="ph-takeover-head">
-          <div class="ph-head-row">
-            <div class="ph-head-title">
-              <span>用户设定</span>
-              <span class="ph-head-meta">当前生效：<strong>${esc(activeP.name)}</strong>${activeVar ? ` · ${esc(activeVar.name)}` : ''}</span>
+        <div class="st-pulldown-drawer">
+          <div class="ph-takeover-head">
+            <div class="ph-head-row">
+              <div class="ph-head-title">
+                <span>用户设定</span>
+                <span class="ph-head-meta">当前生效：<strong>${esc(activeP.name)}</strong>${activeVar ? ` · ${esc(activeVar.name)}` : ''}</span>
+              </div>
+              <div class="ph-head-tools">
+                ${!isMobile ? `<button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已导出酒馆原生人设备份">备份</button><button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已打开酒馆原生人设恢复文件选择">恢复</button><button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已在独立悬浮弹窗中打开人设管家">独立窗口</button>` : ''}
+                <button type="button" class="ph-ghost-btn" data-act="toggle-native">
+                  ${state.nativeFallbackPreview ? '开启接管' : '关闭接管(独立入口)'}
+                </button>
+              </div>
             </div>
-            <div class="ph-head-tools">
-              ${!isMobile ? `<button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已导出酒馆原生人设备份">备份</button><button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已打开酒馆原生人设恢复文件选择">恢复</button><button type="button" class="ph-ghost-btn" data-act="mock-toast" data-msg="已在独立悬浮弹窗中打开人设管家">独立窗口</button>` : ''}
-              <button type="button" class="ph-ghost-btn" data-act="toggle-native">
-                ${state.nativeFallbackPreview ? '开启接管' : '关闭接管(独立入口)'}
-              </button>
+
+            <div class="ph-page-tabs" role="tablist">
+              ${tabs
+                .map(
+                  (t) => `
+                <button type="button" class="ph-page-tab ${resolvedTab === t.id ? 'is-active' : ''}" data-tab="${esc(t.id)}" data-device="${isMobile ? 'mobile' : 'desktop'}">
+                  ${esc(t.label)}
+                </button>
+              `
+                )
+                .join('')}
             </div>
           </div>
 
-          <div class="ph-page-tabs" role="tablist">
-            ${tabs
-              .map(
-                (t) => `
-              <button type="button" class="ph-page-tab ${resolvedTab === t.id ? 'is-active' : ''}" data-tab="${esc(t.id)}" data-device="${isMobile ? 'mobile' : 'desktop'}">
-                ${esc(t.label)}
-              </button>
-            `
-              )
-              .join('')}
+          <div class="ph-body">
+            ${bodyHtml}
           </div>
         </div>
 
-        <div class="ph-body">
-          ${bodyHtml}
+        <div class="st-chat-underlay" aria-label="下方酒馆聊天窗口示意">
+          <div class="st-chat-msg">
+            <strong style="color:var(--ink-1);">${esc(state.currentChar)}：</strong>梅雨天巷口的水汽漫进卡座，他把温好的玻璃杯推到你手边，目光落在你袖口上。
+          </div>
+          <div class="st-chat-msg">
+            <strong style="color:var(--accent-ink);">${esc(activeP.name)}：</strong>（顶栏下拉面板与顶栏左右边缘 100% 严丝合缝对齐，并保持自然的半屏下拉高度比例，下方聊天区域清晰可见）
+          </div>
         </div>
 
         ${renderSimAlertOverlay()}
