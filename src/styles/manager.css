@@ -620,9 +620,9 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 .phub-inline-shell {
   width: 100%;
   max-width: 100%;
-  height: var(--phub-inline-target-h, min(58dvh, 496px));
+  height: var(--phub-inline-target-h, calc(100dvh - var(--topBarBlockSize, 42px) - 10px));
   min-height: 300px;
-  max-height: calc(100dvh - var(--topBarBlockSize, 48px) - 24px);
+  max-height: calc(100dvh - var(--topBarBlockSize, 42px) - 4px);
   background: var(--phub-bg);
   color: var(--phub-text);
   border: 1px solid var(--phub-border);
@@ -1414,56 +1414,90 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   color: var(--phub-text);
 }
 
-/* 当宿主顶栏/MovingUI 面板宽度较窄（<= 640px）时，桌面端也自动降级为单栏防横向溢出 */
-@container phubroot (max-width: 640px) {
-  .phub-inline-body > .phub-a-studio {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-  }
+/* 仅当桌面端（>= 761px）宿主顶栏或 MovingUI 浮动窗宽度被拖窄（<= 640px）导致左右双栏同时展示放不下时，才降级为上下堆叠；绝不可在手机端触发以免截断人设库高度 */
+@media (min-width: 761px) {
+  @container phubroot (max-width: 640px) {
+    .phub-inline-body > .phub-a-studio {
+      display: flex;
+      flex-direction: column;
+      height: auto;
+    }
 
-  .phub-inline-body .phub-a-left,
-  .phub-inline-body .phub-a-right {
-    height: auto;
-    overflow: visible;
-  }
+    .phub-inline-body .phub-a-left,
+    .phub-inline-body .phub-a-right {
+      height: auto;
+      overflow: visible;
+    }
 
-  .phub-inline-body .phub-a-roster-scroll {
-    max-height: 210px;
-    overflow-y: auto;
-  }
+    .phub-inline-body .phub-a-roster-scroll {
+      max-height: min(38dvh, 320px);
+      overflow-y: auto;
+    }
 
-  .phub-hide-xs {
-    display: none !important;
+    .phub-hide-xs {
+      display: none !important;
+    }
   }
 }
 
-/* ==================== 360px 手机端解耦视图与底部半屏操作抽屉 ==================== */
+/* ==================== 360px 手机端全高度铺满解耦视图与底部半屏操作抽屉 ==================== */
 @media (max-width: 760px) {
   .phub-hide-xs {
     display: none !important;
   }
 
   .phub-inline-shell {
-    height: var(--phub-inline-target-h, min(72dvh, 540px));
+    height: var(--phub-inline-target-h, calc(100dvh - var(--topBarBlockSize, 42px) - 8px));
+    max-height: calc(100dvh - var(--topBarBlockSize, 42px) - 2px);
     resize: none;
   }
 
   .phub-inline-header {
-    padding: 7px 10px;
+    padding: 6px 9px;
+    gap: 6px;
+  }
+
+  .phub-inline-title-wrap {
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+
+  .phub-inline-title {
+    font-size: 0.89rem;
+    line-height: 1.2;
   }
 
   .phub-inline-active-sub {
-    max-width: 175px;
+    max-width: 100%;
+    width: 100%;
+    font-size: 0.74rem;
+    line-height: 1.25;
+  }
+
+  .phub-inline-actions {
+    gap: 4px;
+  }
+
+  .phub-inline-actions .phub-btn-xs {
+    padding: 4px 7px;
+    min-height: 28px;
     font-size: 0.75rem;
   }
 
   .phub-inline-body {
-    padding: 9px 10px;
+    padding: 8px 9px;
   }
 
-  .phub-a-studio {
-    display: block;
+  .phub-modal-body > .phub-a-studio,
+  .phub-inline-body > .phub-a-studio {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    height: 100%;
   }
 
   .phub-a-studio[data-msub="library"] .phub-a-right {
@@ -1474,9 +1508,60 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
     display: none !important;
   }
 
-  .phub-a-roster-scroll {
-    max-height: none;
-    overflow-y: visible;
+  .phub-a-left {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .phub-a-lib-toolbar {
+    gap: 6px;
+  }
+
+  .phub-a-lib-toolbar .phub-search-wrap {
+    flex: 1 1 100%;
+    min-width: 100%;
+  }
+
+  .phub-a-lib-toolbar .phub-a-view-seg {
+    margin-right: auto;
+  }
+
+  .phub-a-roster-scroll,
+  .phub-inline-body .phub-a-roster-scroll {
+    flex: 1;
+    min-height: 0;
+    max-height: none !important;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .phub-a-right {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .phub-a-console-card {
+    flex: 1;
+    min-height: min-content;
+  }
+
+  .phub-a-editor-wrap {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .phub-a-desc-ta {
+    flex: 1 0 auto;
+    min-height: 180px;
   }
 
   .phub-a-list-grid {

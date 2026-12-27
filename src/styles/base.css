@@ -481,17 +481,21 @@
   opacity: 0;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 760px) {
   .phub-modal-overlay {
     padding: 0;
     align-items: flex-end;
   }
   .phub-modal-dialog {
     width: 100%;
-    max-height: 94vh;
+    height: 94dvh;
+    max-height: 94dvh;
     border-radius: 14px 14px 0 0;
   }
   .phub-modal-body {
-    padding: 12px;
+    padding: 10px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
   }
 }

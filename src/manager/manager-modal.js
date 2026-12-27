@@ -677,10 +677,10 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
                 <span class="phub-hide-xs">独立窗口</span><span class="fa-solid fa-up-right-from-square"></span>
               </button>
               <button type="button" class="phub-btn phub-btn-xs" data-action="switch-to-native-ui" title="临时切回查看酒馆原生用户设定面板">
-                原生界面
+                <span class="phub-lbl-desk">原生界面</span><span class="phub-lbl-mob">原生</span>
               </button>
               <button type="button" class="phub-btn phub-btn-xs" data-action="disable-native-takeover" title="关闭接管原生面板，恢复酒馆原样并沿用单独入口打开人设管家">
-                关闭接管
+                <span class="phub-lbl-desk">关闭接管</span><span class="phub-lbl-mob">关接管</span>
               </button>
             </div>
           </header>

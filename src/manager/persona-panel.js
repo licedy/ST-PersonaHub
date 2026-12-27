@@ -91,9 +91,9 @@ function setNativeDrawerChildrenHidden(drawer, hidden) {
 }
 
 /**
- * 在不篡改 #PersonaManagement 原生外框宽度、左右对齐位置与最大高度的前提下，
- * 动态采样宿主抽屉的可用内容高度并写入 --phub-inline-target-h，
- * 既保持顶栏下拉面板合理的半屏高度比例，又避免宿主外层出现双重滚动条。
+ * 在绝不篡改 #PersonaManagement 原生外框水平宽度与左右对齐位置的前提下，
+ * 动态采样顶栏下方聊天区域的完整可用高度并写入 --phub-inline-target-h，
+ * 使电脑端与手机端下拉展开时均与酒馆原生抽屉一样自然拉满聊天区域，且不产生外层双重滚动条。
  */
 function syncNativeDrawerBounds(drawer, takeoverRoot) {
   if (typeof window === 'undefined' || !drawer || !takeoverRoot) return;
@@ -118,13 +118,33 @@ function syncNativeDrawerBounds(drawer, takeoverRoot) {
     return;
   }
 
-  const vh = window.innerHeight || 820;
-  const vw = window.innerWidth || 1200;
-  let targetH =
-    vw <= 760
-      ? Math.round(Math.min(vh * 0.72, 540))
-      : Math.round(Math.min(vh * 0.58, 496));
+  const vh =
+    window.visualViewport?.height ||
+    window.innerHeight ||
+    document.documentElement?.clientHeight ||
+    820;
+  const rect = drawer.getBoundingClientRect();
+  const topBarEl =
+    document.getElementById('top-bar') ||
+    document.getElementById('top-settings-holder');
+  const topBarBottom = topBarEl ? topBarEl.getBoundingClientRect().bottom : 0;
 
+  let topOffset = 42;
+  if (rect.height > 0 && rect.top >= 0 && rect.top < vh * 0.45) {
+    topOffset = rect.top;
+  } else if (topBarBottom > 0 && topBarBottom < vh * 0.4) {
+    topOffset = topBarBottom;
+  } else {
+    const cssTop = parseFloat(cs.top);
+    if (Number.isFinite(cssTop) && cssTop >= 0 && cssTop < vh * 0.45) {
+      topOffset = cssTop;
+    }
+  }
+
+  const marginBottom = Math.max(0, parseFloat(cs.marginBottom) || 0);
+  let targetH = Math.floor(vh - topOffset - marginBottom - chromeY - 2);
+
+  // 同时贴合宿主 #PersonaManagement 自身的原生 max-height（如 calc(100dvh - var(--topBarBlockSize))），避免外层出现双滚动条
   const rawMaxH = parseFloat(cs.maxHeight);
   if (Number.isFinite(rawMaxH) && rawMaxH > 200) {
     const maxInnerH = Math.floor(rawMaxH - chromeY - 2);
@@ -140,7 +160,7 @@ function syncNativeDrawerBounds(drawer, takeoverRoot) {
 function ensureWindowResizeBoundsListener() {
   if (windowResizeBound || typeof window === 'undefined') return;
   windowResizeBound = true;
-  window.addEventListener('resize', () => {
+  const scheduleSync = () => {
     clearTimeout(resizeBoundsTimer);
     resizeBoundsTimer = setTimeout(() => {
       const drawer = document.getElementById('PersonaManagement');
@@ -148,8 +168,10 @@ function ensureWindowResizeBoundsListener() {
       if (drawer && rootEl && drawer.classList.contains('phub-drawer-takeover')) {
         syncNativeDrawerBounds(drawer, rootEl);
       }
-    }, 90);
-  });
+    }, 80);
+  };
+  window.addEventListener('resize', scheduleSync);
+  window.visualViewport?.addEventListener('resize', scheduleSync);
 }
 
 /**

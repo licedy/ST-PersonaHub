@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.10] - 2026-12-27
+
+### 修复与优化
+* **解除双端顶栏下拉面板高度限制，与酒馆原生一致拉满整个聊天区域（`src/manager/persona-panel.js`、`src/styles/manager.css`）**：
+  * 移除此前在 `syncNativeDrawerBounds` 与 `.phub-inline-shell` 中设置的半屏高度上限（桌面端 `496px` / 手机端 `540px`），在不改动 `#PersonaManagement` 原生水平宽度与顶栏左右对齐边界的前提下，按当前视口（含移动端 `visualViewport`）与顶栏下沿动态铺满整个聊天区域高度（同时贴合宿主抽屉原生 `max-height` 防止外层双重滚动条，MovingUI 自由浮动模式继续跟随用户拖拽窗口高度）。
+* **修复手机端人设列表/头像网格被 `210px` 截断并留下大片空白的问题（`src/styles/manager.css`、`src/styles/base.css`、`src/manager/manager-modal.js`）**：
+  * 修复 `@container phubroot (max-width: 640px)` 容器查询因选择器优先级高于手机端 `@media (max-width: 760px)`，导致手机上 `.phub-a-roster-scroll` 被锁死在 `max-height: 210px`（第二排头像被腰斩截断且下方出现大片空黑区）的问题：现将 `@container` 窄栏堆叠规则严格限定于桌面端（`min-width: 761px`），手机端「人设库」与「当前」主控台均采用完整 Flex 纵向弹性撑满滚动布局，100% 占满面板内部高度零留白。
+  * 优化手机窄屏顶栏与人设库工具栏排版：精简手机端顶栏右侧按钮短文案使左侧「当前生效」人设名清晰完整显示；搜索框在手机端独占首行全宽，`列表/头像` 切换器与 `上传` / `+ 新建` 在次行左右均衡对齐，消除 `+ 新建` 按钮孤立折行。
+
 ## [0.1.9] - 2026-12-26
 
 ### 优化与加固

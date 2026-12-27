@@ -240,7 +240,7 @@
     }
 
     .st-shell.is-desktop {
-      min-height: 680px;
+      height: 700px;
       background: var(--page-bg);
     }
 
@@ -255,36 +255,17 @@
 
     .st-pulldown-drawer {
       width: 100%;
+      flex: 1;
+      min-height: 0;
       background: var(--drawer-bg);
-      border-bottom: 1px solid var(--drawer-border);
       box-shadow: 0 12px 28px rgba(32, 18, 26, 0.12);
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      flex-shrink: 0;
-    }
-
-    .is-desktop .st-pulldown-drawer {
-      height: 492px;
-      resize: vertical;
-      min-height: 320px;
-      max-height: 610px;
-    }
-
-    .is-mobile .st-pulldown-drawer {
-      height: 525px;
     }
 
     .st-chat-underlay {
-      flex: 1;
-      padding: 14px 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      opacity: 0.78;
-      font-size: 12.5px;
-      color: var(--ink-2);
-      background: var(--page-bg);
+      display: none;
     }
 
     .st-chat-msg {
@@ -467,7 +448,9 @@
     }
 
     .is-mobile .ph-search {
-      height: 38px;
+      height: 36px;
+      flex: 1 1 100%;
+      min-width: 100%;
     }
 
     .ph-search:focus {
@@ -481,6 +464,10 @@
       border: 1px solid var(--drawer-border);
       background: var(--drawer-subtle);
       flex-shrink: 0;
+    }
+
+    .is-mobile .view-seg {
+      margin-right: auto;
     }
 
     .view-seg-btn {
@@ -1245,10 +1232,10 @@
     <div class="scheme-brief">
       <div class="scheme-brief-main">
         <div class="scheme-brief-title">
-          方案 A 正式实装版 (<span id="plugin-version">v0.1.9</span>) · 顶部主操作栏直达「同步用户名（为所有消息设置用户名）」+ 编辑区放大编辑 + 默认头像黄边
+          方案 A 正式实装版 (<span id="plugin-version">v0.1.10</span>) · 电脑与手机下拉展开均与酒馆原生一致拉满整个聊天区域 + 修复手机人设列表截断与空白区
         </div>
         <div class="scheme-brief-desc">
-          将酒馆原生「点击为所有消息设置用户名（#sync_name_button）」直接提至主控台顶部操作栏（重命名旁「同步用户名」）与手机底部抽屉，一键将当前对话所有已发用户消息的发送者同步为此人设；支持全屏放大编辑与默认头像金黄边框。
+          移除双端顶栏下拉面板的半屏高度上限，保持左右边缘与顶栏对齐的同时向下展开铺满整个聊天区域；修复手机端容器查询覆盖导致头像/列表在 210px 处被截断留白的问题，并优化手机顶栏与搜索栏排版。
         </div>
       </div>
       <div class="entry-sim-bar">
@@ -2050,8 +2037,12 @@
         bodyHtml = renderInspectorPane(activeP);
       } else {
         bodyHtml = `
-          ${renderFilterToolbar(list.length)}
-          ${renderRosterItems(list, activeP, true)}
+          <div class="split-left-col">
+            ${renderFilterToolbar(list.length)}
+            <div class="split-roster-scroll">
+              ${renderRosterItems(list, activeP, true)}
+            </div>
+          </div>
         `;
       }
 
