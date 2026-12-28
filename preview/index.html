@@ -872,6 +872,26 @@
       display: block;
     }
 
+    .roster-bind-badge {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      height: 15px;
+      padding: 0 4.5px;
+      border-radius: 4px;
+      background: rgba(24, 20, 20, 0.36);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 9.5px;
+      font-weight: 500;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      pointer-events: none;
+    }
+
     .roster-name {
       margin-top: 5px;
       font-size: 12px;
@@ -884,6 +904,7 @@
 
     .roster-sub {
       margin-top: 1px;
+      min-height: 13px;
       font-size: 10.5px;
       color: var(--phub-muted);
       text-align: center;
@@ -979,7 +1000,7 @@
       <a href="#install-guide">酒馆原生加载</a>
       <a href="#compat-note">共享渠道协议</a>
     </nav>
-    <a href="#release-highlights" class="primary-ver-link">当前版本 <span id="plugin-version">v0.1.11</span></a>
+    <a href="#release-highlights" class="primary-ver-link">当前版本 <span id="plugin-version">v0.1.12</span></a>
   </header>
 
   <main class="page-shell" id="preview-stage">
@@ -1037,25 +1058,11 @@
   <script>
     const ROSTER_DATA = [
       {
-        id: 'xiu',
-        name: '袖白雪',
-        note: '南方小城寄住少女，慢热怕生',
-        tags: ['现代', '常用'],
-        gold: false,
-        chatLock: true,
-        charLock: false,
-        pinned: true,
-        bg1: '#ece3df',
-        bg2: '#a68d87',
-        hair: '#2a2221',
-        eye: '#634b46',
-        yaml: `User_info:\n  name: "袖白雪"\n  nickname: ["白雪", "小雪"]\n  age: "19（梅雨季）"\n  gender: "女"\n  height: "158cm"\n  identity:\n    - "南方小城寄住少女 · 慢热怕生"\n  appearance:\n    hair: "乌黑柔顺微卷长发，发尾垂至腰际"\n    eyes: "湿润清透的浅琥珀色眼瞳"\n  background_story:\n    现状: "午后抱着碎冰袋坐在巷口窗边听雨。"`
-      },
-      {
         id: 'xilu',
         name: '希露',
-        note: '手写原稿 · 默认全局人设',
+        note: '手写',
         tags: ['日常', '手写'],
+        binds: 0,
         gold: true,
         chatLock: true,
         charLock: false,
@@ -1067,10 +1074,59 @@
         yaml: `User_info:\n  name: "希露"\n  age: "20"\n  identity:\n    - "自由插画师 · 夜猫子"\n  appearance:\n    hair: "蓬松微乱的浅茶色中短发"\n    eyes: "带着困意的弯月眼"`
       },
       {
+        id: 'xilu2',
+        name: '希露',
+        note: '矛盾',
+        tags: ['现代'],
+        binds: 2,
+        gold: false,
+        chatLock: false,
+        charLock: true,
+        pinned: false,
+        bg1: '#dde7f2',
+        bg2: '#8ba4bd',
+        hair: '#242933',
+        eye: '#4d5d75',
+        yaml: `User_info:\n  name: "希露"\n  identity:\n    - "冬日毛绒兜帽外套 · 外冷内软"`
+      },
+      {
+        id: 'xilu3',
+        name: '希露',
+        note: '',
+        tags: ['日常'],
+        binds: 0,
+        gold: false,
+        chatLock: false,
+        charLock: false,
+        pinned: false,
+        bg1: '#f0e2da',
+        bg2: '#b58d7e',
+        hair: '#543c35',
+        eye: '#7d564a',
+        yaml: `User_info:\n  name: "希露"\n  identity:\n    - "午后红毛衣眼镜造型"`
+      },
+      {
+        id: 'xiu',
+        name: '袖白雪',
+        note: '南方小城寄住少女，慢热怕生',
+        tags: ['现代', '常用'],
+        binds: 1,
+        gold: false,
+        chatLock: true,
+        charLock: false,
+        pinned: true,
+        bg1: '#ece3df',
+        bg2: '#a68d87',
+        hair: '#2a2221',
+        eye: '#634b46',
+        yaml: `User_info:\n  name: "袖白雪"\n  nickname: ["白雪", "小雪"]\n  age: "19（梅雨季）"\n  gender: "女"\n  height: "158cm"\n  identity:\n    - "南方小城寄住少女 · 慢热怕生"\n  appearance:\n    hair: "乌黑柔顺微卷长发，发尾垂至腰际"\n    eyes: "湿润清透的浅琥珀色眼瞳"\n  background_story:\n    现状: "午后抱着碎冰袋坐在巷口窗边听雨。"`
+      },
+      {
         id: 'u1',
         name: '{{user}}',
-        note: '豪门真千金 · 绑 1 角色',
+        note: '',
         tags: ['现代', '豪门'],
+        binds: 1,
         gold: false,
         chatLock: false,
         charLock: true,
@@ -1082,25 +1138,11 @@
         yaml: `User_info:\n  name: "{{user}}"\n  identity:\n    - "刚被接回本家的冷淡千金"`
       },
       {
-        id: 'u2',
-        name: '{{user}}',
-        note: '港风大小姐 · 九龙旧夏',
-        tags: ['年代', '港风'],
-        gold: false,
-        chatLock: false,
-        charLock: false,
-        pinned: false,
-        bg1: '#f0e4df',
-        bg2: '#b0857a',
-        hair: '#4d3530',
-        eye: '#825248',
-        yaml: `User_info:\n  name: "{{user}}"\n  identity:\n    - "半山洋楼留洋归来的二小姐"`
-      },
-      {
         id: 'czy',
         name: '陈之遥',
-        note: '小药丸 · 巷尾中医馆学徒',
+        note: '小药丸',
         tags: ['古风', '治愈'],
+        binds: 0,
         gold: false,
         chatLock: false,
         charLock: false,
@@ -1110,34 +1152,21 @@
         hair: '#2b332e',
         eye: '#4d6959',
         yaml: `User_info:\n  name: "陈之遥"\n  nickname: ["小药丸"]\n  identity:\n    - "袖口总带着晒干陈皮香的医馆小师妹"`
-      },
-      {
-        id: 'cxg',
-        name: '楚惜歌',
-        note: '京郊孤女 · 专属×1',
-        tags: ['古风'],
-        gold: false,
-        chatLock: false,
-        charLock: true,
-        pinned: false,
-        bg1: '#e9e5ee',
-        bg2: '#9287a3',
-        hair: '#25212c',
-        eye: '#635678',
-        yaml: `User_info:\n  name: "楚惜歌"\n  identity:\n    - "寄居京郊别院的清冷孤女"`
       }
     ];
 
     const CAM_ICON = `<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 5.2h2l1-1.5h5l1 1.5h2a1.3 1.3 0 0 1 1.3 1.3v5.5a1.3 1.3 0 0 1-1.3 1.3h-11a1.3 1.3 0 0 1-1.3-1.3V6.5a1.3 1.3 0 0 1 1.3-1.3Z"/><circle cx="8" cy="9" r="2.2"/></svg>`;
     const PENCIL_ICON = `<svg viewBox="0 0 16 16" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.4 2.6a1.5 1.5 0 0 1 2.1 2.1L5.3 12.9 2.2 13.8l.9-3.1L11.4 2.6Z"/><path d="M9.9 4.1l2 2"/></svg>`;
+    const BIND_MINI_ICON = `<svg viewBox="0 0 12 12" width="8.5" height="8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 7.2l2.4-2.4"/><path d="M3.6 8.4l-.8.8a1.7 1.7 0 0 1-2.4-2.4l1.3-1.3a1.7 1.7 0 0 1 2.4 0"/><path d="M8.4 3.6l.8-.8a1.7 1.7 0 0 1 2.4 2.4L10.3 6.5a1.7 1.7 0 0 1-2.4 0"/></svg>`;
 
     const state = {
       beauty: 'taupe-light',
-      selectedId: 'xiu',
+      selectedId: 'xilu',
       verTab: 'base',
       editingField: null, // 'name' | 'note'
       tagDrawerOpen: false,
       rosterLayout: 'avatar', // 'avatar' | 'list'
+      rosterFilter: 'all', // 'all' | 'same' | 'bound'
       searchQuery: ''
     };
 
@@ -1305,14 +1334,22 @@
 
     function renderRosterViewport() {
       const activeP = getActivePersona();
+      const activeKey = activeP.name.trim().toLowerCase();
+      const sameCount = ROSTER_DATA.filter((it) => it.name.trim().toLowerCase() === activeKey).length;
+      if (state.rosterFilter === 'same' && sameCount < 2) {
+        state.rosterFilter = 'all';
+      }
       const q = state.searchQuery.trim().toLowerCase();
-      const list = ROSTER_DATA.filter(
-        (item) =>
+      const list = ROSTER_DATA.filter((item) => {
+        if (state.rosterFilter === 'same' && item.name.trim().toLowerCase() !== activeKey) return false;
+        if (state.rosterFilter === 'bound' && !item.gold && !item.chatLock && !item.binds) return false;
+        return (
           !q ||
           item.name.toLowerCase().includes(q) ||
           item.note.toLowerCase().includes(q) ||
           item.tags.some((t) => t.toLowerCase().includes(q))
-      );
+        );
+      });
 
       return `
         ${renderPanelChrome('roster', activeP)}
@@ -1334,11 +1371,15 @@
 
           <div class="roster-filter-row">
             <div class="roster-bar-group">
-              <button type="button" class="roster-switch is-on">全部 <span class="num">${ROSTER_DATA.length}</span></button>
+              <button type="button" class="roster-switch ${state.rosterFilter === 'all' ? 'is-on' : ''}" data-filter="all">全部 <span class="num">${ROSTER_DATA.length}</span></button>
+              ${
+                sameCount >= 2
+                  ? `<span class="vtick"></span>
+                     <button type="button" class="roster-switch ${state.rosterFilter === 'same' ? 'is-on' : ''}" data-filter="same" title="仅显示与当前「${esc(activeP.name)}」同名的人设">与当前同名</button>`
+                  : ''
+              }
               <span class="vtick"></span>
-              <button type="button" class="roster-switch">同名 {{user}}</button>
-              <span class="vtick"></span>
-              <button type="button" class="roster-switch">已绑定</button>
+              <button type="button" class="roster-switch ${state.rosterFilter === 'bound' ? 'is-on' : ''}" data-filter="bound">已绑定</button>
             </div>
             <span class="num" style="font-size:10.5px;color:var(--phub-subtle);">${list.length} 项</span>
           </div>
@@ -1350,9 +1391,12 @@
                     .map(
                       (r) => `
                     <div class="roster-tile ${r.id === state.selectedId ? 'is-sel' : ''}" data-pick-persona="${r.id}">
-                      <div class="roster-pic ${r.gold ? 'is-gold' : ''}">${renderAvatarSvg(r)}</div>
+                      <div class="roster-pic ${r.gold ? 'is-gold' : ''}">
+                        ${renderAvatarSvg(r)}
+                        ${r.binds > 0 ? `<span class="roster-bind-badge num" title="已绑定 ${r.binds} 个角色">${BIND_MINI_ICON}<span>${r.binds}</span></span>` : ''}
+                      </div>
                       <div class="roster-name">${esc(r.name)}</div>
-                      <div class="roster-sub">${esc(r.note)}</div>
+                      <div class="roster-sub">${r.note ? esc(r.note) : ''}</div>
                     </div>`
                     )
                     .join('')}
@@ -1368,7 +1412,7 @@
                           <span style="font-size:13px;font-weight:700;">${esc(r.name)}</span>
                           <span style="font-size:10.5px;color:var(--phub-accent-ink);">${r.id === state.selectedId ? '当前生效' : r.gold ? '默认' : ''}</span>
                         </div>
-                        <div style="font-size:11px;color:var(--phub-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.note)}</div>
+                        <div style="font-size:11px;color:var(--phub-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.note || (r.binds ? `绑 ${r.binds} 角色` : '未设备注'))}</div>
                       </div>
                     </div>`
                     )
@@ -1500,6 +1544,12 @@
       const layoutBtn = e.target.closest('[data-layout]');
       if (layoutBtn) {
         state.rosterLayout = layoutBtn.getAttribute('data-layout');
+        renderAll();
+        return;
+      }
+      const filterBtn = e.target.closest('[data-filter]');
+      if (filterBtn) {
+        state.rosterFilter = filterBtn.getAttribute('data-filter');
         renderAll();
         return;
       }

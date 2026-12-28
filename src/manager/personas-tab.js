@@ -70,6 +70,8 @@ const INLINE_CAM_SVG = `<svg viewBox="0 0 16 16" width="10" height="10" fill="no
 
 const INLINE_PENCIL_SVG = `<svg viewBox="0 0 16 16" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.4 2.6a1.5 1.5 0 0 1 2.1 2.1L5.3 12.9 2.2 13.8l.9-3.1L11.4 2.6Z"/><path d="M9.9 4.1l2 2"/></svg>`;
 
+const INLINE_BIND_MINI_SVG = `<svg viewBox="0 0 12 12" width="8.5" height="8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 7.2l2.4-2.4"/><path d="M3.6 8.4l-.8.8a1.7 1.7 0 0 1-2.4-2.4l1.3-1.3a1.7 1.7 0 0 1 2.4 0"/><path d="M8.4 3.6l.8-.8a1.7 1.7 0 0 1 2.4 2.4L10.3 6.5a1.7 1.7 0 0 1-2.4 0"/></svg>`;
+
 /**
  * 生成清爽无胶囊的单行副标（仅用于「列表」模式，用 · 分隔备注、专属版与绑定状态）
  */
@@ -110,32 +112,10 @@ function buildCleanRightStatus(item) {
 }
 
 /**
- * 生成「头像」模式名字下方的单行最基础信息（优先展示用户添加的备注，辅以极简关键状态，无冗余「未设备注」刷屏）
+ * 生成「头像」模式名字下方的单行备注（仅显示用户填写的备注，无备注时留空，不拼接绑定/状态噪音）
  */
 function buildAvatarTileBasicInfo(item) {
-  const noteText = (item.meta.note || item.title || '').trim();
-  const vs = item.vState;
-  let statusTag = '';
-  if (item.isActive && vs.mode === 'variant' && vs.activeVariant) {
-    statusTag = noteText ? '专属生效' : vs.activeVariant.name;
-  } else if (item.isChatLocked) {
-    statusTag = '锁聊天';
-  } else if (item.isBoundToCurrentChar) {
-    statusTag = '锁角色';
-  } else if (item.isDefault) {
-    statusTag = '默认';
-  } else if (vs.variants.length > 0) {
-    statusTag = noteText ? `专属×${vs.variants.length}` : `专属版 ${vs.variants.length}`;
-  } else if (item.connectionsCount > 0) {
-    statusTag = noteText ? `绑${item.connectionsCount}角` : `绑 ${item.connectionsCount} 角色`;
-  } else if (!noteText && item.meta.tags.length > 0) {
-    statusTag = item.meta.tags[0];
-  }
-
-  if (noteText && statusTag && statusTag !== noteText) {
-    return `${noteText} · ${statusTag}`;
-  }
-  return noteText || statusTag || '';
+  return (item.meta.note || item.title || '').trim();
 }
 
 export function renderPersonasStudioTab(bodyEl, ctxHooks) {
@@ -154,15 +134,6 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
   const mobileSub = state.mobilePersonasSub === 'current' ? 'current' : 'library';
   const q = (state.searchQuery || '').trim().toLowerCase();
 
-  // 统计同名（如多个 {{user}}）便于智能筛选
-  const nameFreq = new Map();
-  for (const it of snap.items) {
-    const k = (it.name || '').trim().toLowerCase();
-    if (k) nameFreq.set(k, (nameFreq.get(k) || 0) + 1);
-  }
-  const hasSameNamePersonas = [...nameFreq.values()].some((cnt) => cnt > 1) ||
-    snap.items.some((it) => it.name.trim() === '{{user}}');
-
   const enriched = snap.items.map((item) => {
     const meta = getPersonaMeta(item.avatarId);
     const vState = resolvePersonaVariantState(item.avatarId, snap);
@@ -173,49 +144,6 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
     if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
     if (a.meta.pinned !== b.meta.pinned) return a.meta.pinned ? -1 : 1;
     return a.name.localeCompare(b.name, 'zh-CN');
-  });
-
-  const hasAnyVariants = enriched.some((it) => it.vState.variants.length > 0);
-  const hasAnyLocks = enriched.some(
-    (it) => it.isDefault || it.isChatLocked || it.connectionsCount > 0
-  );
-
-  // 若选中的筛选标签已被删空，自动回退 all
-  if (
-    activeTag !== 'all' &&
-    activeTag !== SMART_FILTER_SAME_USER &&
-    activeTag !== SMART_FILTER_HAS_VARIANT &&
-    activeTag !== SMART_FILTER_LOCKED &&
-    !allTags.includes(activeTag)
-  ) {
-    curSettings.ui.activeTag = 'all';
-  }
-  const effectiveTag = curSettings.ui.activeTag || 'all';
-
-  const filtered = enriched.filter((item) => {
-    if (effectiveTag === SMART_FILTER_SAME_USER) {
-      const k = item.name.trim().toLowerCase();
-      if (item.name.trim() !== '{{user}}' && (nameFreq.get(k) || 0) < 2) return false;
-    } else if (effectiveTag === SMART_FILTER_HAS_VARIANT) {
-      if (item.vState.variants.length === 0) return false;
-    } else if (effectiveTag === SMART_FILTER_LOCKED) {
-      if (!item.isDefault && !item.isChatLocked && item.connectionsCount === 0) return false;
-    } else if (effectiveTag !== 'all') {
-      if (!item.meta.tags.includes(effectiveTag)) return false;
-    }
-
-    if (!q) return true;
-    const noteStr = (item.meta.note || item.title || '').toLowerCase();
-    return (
-      item.name.toLowerCase().includes(q) ||
-      noteStr.includes(q) ||
-      item.meta.tags.some((t) => t.toLowerCase().includes(q)) ||
-      item.vState.variants.some(
-        (v) =>
-          v.name.toLowerCase().includes(q) ||
-          v.boundCharacters.some((c) => c.toLowerCase().includes(q))
-      )
-    );
   });
 
   // 当前激活人设对象（兜底支持单默认 Persona 无列表模式）
@@ -239,6 +167,58 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
       meta: getPersonaMeta(snap.activeAvatar || ''),
       vState: resolvePersonaVariantState(snap.activeAvatar || '', snap),
     };
+
+  // 统计与当前激活人设完全同名的人设数量（>= 2 时提供「与当前同名」快捷筛选）
+  const activeNameKey = (activeItem.name || '').trim().toLowerCase();
+  const sameAsCurrentCount = activeNameKey
+    ? enriched.filter((it) => (it.name || '').trim().toLowerCase() === activeNameKey).length
+    : 0;
+  const hasSameAsCurrentPersonas = sameAsCurrentCount >= 2;
+
+  const hasAnyVariants = enriched.some((it) => it.vState.variants.length > 0);
+  const hasAnyLocks = enriched.some(
+    (it) => it.isDefault || it.isChatLocked || it.connectionsCount > 0
+  );
+
+  // 若选中的筛选标签当前不满足出现条件或已被删空，自动回退 all
+  if (
+    (activeTag === SMART_FILTER_SAME_USER && !hasSameAsCurrentPersonas) ||
+    (activeTag === SMART_FILTER_HAS_VARIANT && !hasAnyVariants) ||
+    (activeTag === SMART_FILTER_LOCKED && !hasAnyLocks) ||
+    (activeTag !== 'all' &&
+      activeTag !== SMART_FILTER_SAME_USER &&
+      activeTag !== SMART_FILTER_HAS_VARIANT &&
+      activeTag !== SMART_FILTER_LOCKED &&
+      !allTags.includes(activeTag))
+  ) {
+    curSettings.ui.activeTag = 'all';
+  }
+  const effectiveTag = curSettings.ui.activeTag || 'all';
+
+  const filtered = enriched.filter((item) => {
+    if (effectiveTag === SMART_FILTER_SAME_USER) {
+      if ((item.name || '').trim().toLowerCase() !== activeNameKey) return false;
+    } else if (effectiveTag === SMART_FILTER_HAS_VARIANT) {
+      if (item.vState.variants.length === 0) return false;
+    } else if (effectiveTag === SMART_FILTER_LOCKED) {
+      if (!item.isDefault && !item.isChatLocked && item.connectionsCount === 0) return false;
+    } else if (effectiveTag !== 'all') {
+      if (!item.meta.tags.includes(effectiveTag)) return false;
+    }
+
+    if (!q) return true;
+    const noteStr = (item.meta.note || item.title || '').toLowerCase();
+    return (
+      item.name.toLowerCase().includes(q) ||
+      noteStr.includes(q) ||
+      item.meta.tags.some((t) => t.toLowerCase().includes(q)) ||
+      item.vState.variants.some(
+        (v) =>
+          v.name.toLowerCase().includes(q) ||
+          v.boundCharacters.some((c) => c.toLowerCase().includes(q))
+      )
+    );
+  });
 
   // ==================== 左栏：人设库（列表模式 ⇄ 纯头像模式） ====================
   const createFormHtml = state.creatingPersona
@@ -290,17 +270,26 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
       </div>
     `;
   } else if (viewMode === 'avatar') {
-    // 头像模式：正方形头像 + 单行名字 + 单行备注/关键绑定状态基础信息（零长段设定正文堆砌）
+    // 头像模式：正方形头像（右上角轻量化绑定角色数小角标）+ 单行名字 + 单行纯备注（无备注即留空）
     rosterBodyHtml = `
       <div class="phub-a-avatar-grid">
         ${filtered
           .map((p) => {
             const tileSub = buildAvatarTileBasicInfo(p);
             const fullTip = `${p.name} — ${buildCleanListSubtitle(p)}`;
+            const bindBadgeHtml =
+              p.connectionsCount > 0
+                ? `<span class="phub-a-bind-corner ${p.isBoundToCurrentChar ? 'is-current-char' : ''} phub-num" title="${escapeHtml(
+                    p.isBoundToCurrentChar
+                      ? `已绑定当前角色（共绑定 ${p.connectionsCount} 个角色）`
+                      : `已绑定 ${p.connectionsCount} 个角色`
+                  )}">${INLINE_BIND_MINI_SVG}<span>${p.connectionsCount}</span></span>`
+                : '';
             return `
           <div class="phub-a-avatar-tile ${p.isActive ? 'is-active' : ''}" data-act="select-persona" data-id="${escapeHtml(p.avatarId)}" title="${escapeHtml(fullTip)}">
             <div class="phub-a-tile-img-wrap ${p.isDefault ? 'is-default' : ''}">
               <img class="phub-a-tile-img" src="${escapeHtml(p.thumbnailUrl)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.src='/img/user-default.png'" />
+              ${bindBadgeHtml}
               <button type="button" class="phub-a-mobile-more is-tile" data-act="open-mobile-sheet" data-id="${escapeHtml(p.avatarId)}" aria-label="人设操作">⋯</button>
             </div>
             <div class="phub-a-tile-name">${escapeHtml(p.name)}</div>
@@ -341,8 +330,12 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
   const filterTabDefs = [
     { key: 'all', html: `全部 <span class="phub-num">${snap.items.length}</span>` },
   ];
-  if (hasSameNamePersonas) {
-    filterTabDefs.push({ key: SMART_FILTER_SAME_USER, html: '同名 {{user}}' });
+  if (hasSameAsCurrentPersonas) {
+    filterTabDefs.push({
+      key: SMART_FILTER_SAME_USER,
+      html: '与当前同名',
+      tip: `仅显示与当前「${activeItem.name}」同名的人设（共 ${sameAsCurrentCount} 项）`,
+    });
   }
   if (hasAnyVariants) {
     filterTabDefs.push({ key: SMART_FILTER_HAS_VARIANT, html: '含专属版' });
@@ -377,7 +370,7 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
           ${filterTabDefs
             .map(
               (f) =>
-                `<button type="button" class="phub-a-tagbtn ${effectiveTag === f.key ? 'is-active' : ''}" data-tag="${escapeHtml(f.key)}">${f.html}</button>`
+                `<button type="button" class="phub-a-tagbtn ${effectiveTag === f.key ? 'is-active' : ''}" data-tag="${escapeHtml(f.key)}"${f.tip ? ` title="${escapeHtml(f.tip)}"` : ''}>${f.html}</button>`
             )
             .join('<span class="phub-vtick" aria-hidden="true"></span>')}
         </div>

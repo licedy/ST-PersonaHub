@@ -1069,6 +1069,39 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   display: block;
 }
 
+/* 头像右上角低调微透绑定角色数小角标（仅绑定数 > 0 时渲染，不突兀不遮脸） */
+.phub-a-bind-corner {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  height: 15px;
+  padding: 0 4.5px;
+  border-radius: 4px;
+  background: rgba(24, 20, 20, 0.36);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.phub-a-bind-corner svg {
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.phub-a-bind-corner.is-current-char {
+  background: rgba(24, 20, 20, 0.46);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.34);
+}
+
 .phub-a-tile-name {
   margin-top: 6px;
   font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
@@ -1902,14 +1935,14 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   #phub-native-takeover-root .phub-a-mobile-more.is-tile,
   .phub-modal-overlay .phub-a-mobile-more.is-tile {
     position: absolute;
-    top: 4px;
     right: 4px;
-    width: 21px;
-    height: 21px;
+    bottom: 4px;
+    width: 19px;
+    height: 19px;
     border-radius: 99px;
-    background: rgba(20, 16, 18, 0.46);
-    color: #fff;
-    font-size: 11px;
+    background: rgba(20, 16, 18, 0.38);
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 10.5px;
   }
 }
 
