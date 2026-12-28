@@ -639,38 +639,33 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 12px;
-  border-bottom: 1px solid var(--phub-border);
-  background: var(--phub-header-bg);
+  padding: 8px 13px 6px;
+  border-bottom: 1px solid var(--phub-border-soft);
+  background: transparent;
   flex-shrink: 0;
 }
 
 .phub-inline-shell > .phub-main-tabs {
-  padding: 4px 12px 0;
-}
-
-.phub-inline-shell .phub-main-tab {
-  padding: 6px 11px;
-  font-size: 0.84rem;
+  padding: 0 10px;
 }
 
 .phub-inline-title-wrap {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
 }
 
 .phub-inline-title {
-  font-size: 0.94rem;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--phub-text);
   white-space: nowrap;
 }
 
 .phub-inline-active-sub {
-  font-size: 0.78rem;
+  font-size: 11.5px;
   color: var(--phub-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -680,30 +675,99 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 
 .phub-inline-active-sub strong {
   color: var(--phub-text);
+  font-weight: 600;
 }
 
 .phub-inline-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 2px;
   flex-shrink: 0;
 }
 
 .phub-inline-body {
   flex: 1;
   min-height: 0;
-  padding: 9px 11px;
+  padding: 10px 12px;
   overflow-y: auto;
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
 }
 
-/* ==================== 方案 A 主工作区（电脑双栏同屏分栏内滚 / 手机单栏解耦） ==================== */
+/* ==================== 短竖杠分隔符与高特异性无边框辅助按钮重置（防酒馆 #PersonaManagement button 污染） ==================== */
+.phub-vtick {
+  display: inline-block;
+  width: 1px;
+  height: 9px;
+  background: var(--phub-sep);
+  margin: 0 3px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+#phub-native-takeover-root .phub-top-quiet-btn,
+.phub-modal-overlay .phub-top-quiet-btn,
+#phub-native-takeover-root .phub-st-act-btn,
+.phub-modal-overlay .phub-st-act-btn,
+#phub-native-takeover-root .phub-st-text-switch,
+.phub-modal-overlay .phub-st-text-switch,
+#phub-native-takeover-root .phub-st-pin-btn,
+.phub-modal-overlay .phub-st-pin-btn,
+#phub-native-takeover-root .phub-dot-lock,
+.phub-modal-overlay .phub-dot-lock,
+#phub-native-takeover-root .phub-st-vertab,
+.phub-modal-overlay .phub-st-vertab,
+#phub-native-takeover-root .phub-st-verlink,
+.phub-modal-overlay .phub-st-verlink,
+#phub-native-takeover-root .phub-st-zoom-link,
+.phub-modal-overlay .phub-st-zoom-link,
+#phub-native-takeover-root .phub-inline-name-btn,
+.phub-modal-overlay .phub-inline-name-btn,
+#phub-native-takeover-root .phub-inline-note-btn,
+.phub-modal-overlay .phub-inline-note-btn,
+#phub-native-takeover-root .phub-a-tagbtn,
+.phub-modal-overlay .phub-a-tagbtn,
+#phub-native-takeover-root .phub-a-adv-toggle,
+.phub-modal-overlay .phub-a-adv-toggle {
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  line-height: 1.3;
+}
+
+#phub-native-takeover-root .phub-top-quiet-btn,
+.phub-modal-overlay .phub-top-quiet-btn {
+  padding: 3px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--phub-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+#phub-native-takeover-root .phub-top-quiet-btn:hover,
+.phub-modal-overlay .phub-top-quiet-btn:hover {
+  background: var(--phub-surface-hover);
+  color: var(--phub-text);
+}
+
+/* ==================== 主工作区（电脑双栏同屏分栏内滚 / 手机单栏解耦） ==================== */
 .phub-a-studio {
   display: grid;
-  grid-template-columns: minmax(0, 1.04fr) minmax(290px, 0.96fr);
-  gap: 11px;
+  grid-template-columns: minmax(0, 1.02fr) minmax(300px, 0.98fr);
+  gap: 13px;
   align-items: start;
 }
 
@@ -744,21 +808,21 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 
   .phub-inline-body .phub-a-editor-wrap {
     flex: 1 0 auto;
-    min-height: 120px;
+    min-height: 140px;
     display: flex;
     flex-direction: column;
   }
 
   .phub-inline-body .phub-a-desc-ta {
     flex: 1 0 auto;
-    min-height: 106px;
+    min-height: 120px;
   }
 }
 
 .phub-a-left {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -766,93 +830,106 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   min-width: 0;
 }
 
+/* 人设库工具栏与分类短竖杠筛选条 */
 .phub-a-lib-toolbar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-.phub-a-view-seg {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
+.phub-a-lib-toolbar .phub-search-input {
+  height: 29px;
+  padding: 4px 10px 4px 28px;
   border-radius: 7px;
   border: 1px solid var(--phub-border);
-  background: var(--phub-input-bg);
+  background: var(--phub-editor-tint);
+  font-size: 12px;
+}
+
+.phub-a-lib-toolbar .phub-search-wrap .fa-magnifying-glass {
+  left: 9px;
+  font-size: 11px;
+}
+
+.phub-st-lib-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   flex-shrink: 0;
 }
 
-.phub-a-seg-btn {
-  padding: 3px 10px;
-  min-height: 25px;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--phub-muted);
-  font-size: 0.78rem;
-  font-weight: 600;
+#phub-native-takeover-root .phub-st-text-switch,
+.phub-modal-overlay .phub-st-text-switch {
+  padding: 2px 3px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--phub-subtle);
+  border-bottom: 1.5px solid transparent;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: color 0.14s ease, border-color 0.14s ease;
 }
 
-.phub-a-seg-btn:hover {
+#phub-native-takeover-root .phub-st-text-switch:hover,
+.phub-modal-overlay .phub-st-text-switch:hover {
   color: var(--phub-text);
 }
 
-.phub-a-seg-btn.is-active {
-  background: var(--phub-accent-bg);
-  color: var(--phub-accent-ink);
+#phub-native-takeover-root .phub-st-text-switch.is-active,
+.phub-modal-overlay .phub-st-text-switch.is-active {
+  color: var(--phub-text);
+  font-weight: 700;
+  border-bottom-color: var(--phub-accent-ink);
 }
 
-/* 标签与智能筛选横条 */
 .phub-a-tagbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  border-bottom: 1px solid var(--phub-border-soft);
+  padding-bottom: 5px;
 }
 
 .phub-a-tagscroll {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   overflow-x: auto;
-  padding-bottom: 2px;
   flex: 1;
   min-width: 0;
+  scrollbar-width: none;
 }
 
-.phub-a-tagbtn {
-  padding: 3px 8px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--phub-muted);
-  font-size: 0.77rem;
+#phub-native-takeover-root .phub-a-tagbtn,
+.phub-modal-overlay .phub-a-tagbtn {
+  padding: 2px 3px;
+  border-bottom: 1.5px solid transparent;
+  color: var(--phub-subtle);
+  font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  transition: color 0.14s ease, border-color 0.14s ease;
 }
 
-.phub-a-tagbtn:hover {
+#phub-native-takeover-root .phub-a-tagbtn:hover,
+.phub-modal-overlay .phub-a-tagbtn:hover {
   color: var(--phub-text);
-  background: var(--phub-surface);
 }
 
-.phub-a-tagbtn.is-active {
-  background: var(--phub-surface-hover);
-  border-color: var(--phub-border);
+#phub-native-takeover-root .phub-a-tagbtn.is-active,
+.phub-modal-overlay .phub-a-tagbtn.is-active {
   color: var(--phub-text);
   font-weight: 700;
+  border-bottom-color: var(--phub-accent-ink);
 }
 
 .phub-a-count {
-  font-size: 0.75rem;
-  color: var(--phub-muted);
+  font-size: 11px;
+  color: var(--phub-subtle);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -863,44 +940,44 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   padding-right: 2px;
 }
 
-/* ---------- 布局 1：列表格式（容器自适应列宽：宽栏双列 / 窄 --sheldWidth 自动单列不挤压） ---------- */
+/* ---------- 布局 1：列表格式（柔和信笺微框 + 衬线名字） ---------- */
 .phub-a-list-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
   gap: 6px;
 }
 
 .phub-a-list-card {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   padding: 7px 9px;
-  border-radius: 8px;
-  border: 1px solid var(--phub-border);
-  background: var(--phub-surface);
+  border-radius: 7px;
+  border: 1px solid var(--phub-border-soft);
+  background: var(--phub-editor-tint);
   cursor: pointer;
   min-width: 0;
   transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .phub-a-list-card:hover {
-  background: var(--phub-surface-hover);
-  border-color: color-mix(in srgb, var(--phub-accent) 55%, var(--phub-border));
+  background: var(--phub-card-tint);
+  border-color: var(--phub-border);
 }
 
 .phub-a-list-card.is-active {
   border-color: var(--phub-accent);
-  background: var(--phub-accent-bg);
+  background: var(--phub-card-tint);
 }
 
 .phub-a-list-ava {
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
   object-fit: cover;
   flex-shrink: 0;
-  background: var(--phub-input-bg);
-  border: 1px solid var(--phub-border);
+  background: var(--phub-card-tint);
+  border: 1px solid var(--phub-border-soft);
 }
 
 .phub-a-list-info {
@@ -908,7 +985,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
 .phub-a-list-top {
@@ -920,8 +997,9 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-list-name {
-  font-size: 0.86rem;
-  font-weight: 600;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 13.5px;
+  font-weight: 700;
   color: var(--phub-text);
   white-space: nowrap;
   overflow: hidden;
@@ -930,7 +1008,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-list-stat {
-  font-size: 0.71rem;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--phub-accent-ink);
   white-space: nowrap;
@@ -938,39 +1016,39 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-list-sub {
-  font-size: 0.74rem;
+  font-size: 11px;
   color: var(--phub-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* ---------- 布局 2：头像模式（正方形头像 + 单行名字 + 单行备注/关键状态基础信息） ---------- */
+/* ---------- 布局 2：头像模式（细线信笺框 + 正方形头像 + 衬线主名 + 备注基础信息） ---------- */
 .phub-a-avatar-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
   gap: 8px;
 }
 
 .phub-a-avatar-tile {
   display: flex;
   flex-direction: column;
-  padding: 5px 5px 6px;
-  border-radius: 9px;
-  border: 1px solid transparent;
-  background: transparent;
+  padding: 5px 5px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--phub-border-soft);
+  background: var(--phub-editor-tint);
   cursor: pointer;
   min-width: 0;
   transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .phub-a-avatar-tile:hover {
-  background: var(--phub-surface);
+  background: var(--phub-card-tint);
   border-color: var(--phub-border);
 }
 
 .phub-a-avatar-tile.is-active {
-  background: var(--phub-accent-bg);
+  background: var(--phub-card-tint);
   border-color: var(--phub-accent);
 }
 
@@ -978,14 +1056,10 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
-  background: var(--phub-input-bg);
-  border: 1px solid var(--phub-border);
-}
-
-.phub-a-avatar-tile.is-active .phub-a-tile-img-wrap {
-  border-color: var(--phub-accent);
+  background: var(--phub-card-tint);
+  border: 1px solid var(--phub-border-soft);
 }
 
 .phub-a-tile-img {
@@ -996,9 +1070,10 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-tile-name {
-  margin-top: 5px;
-  font-size: 0.78rem;
-  font-weight: 600;
+  margin-top: 6px;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 12.5px;
+  font-weight: 700;
   line-height: 1.25;
   color: var(--phub-text);
   text-align: center;
@@ -1008,10 +1083,14 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   width: 100%;
 }
 
+.phub-a-avatar-tile.is-active .phub-a-tile-name {
+  color: var(--phub-accent-ink);
+}
+
 .phub-a-tile-sub {
   margin-top: 1px;
-  min-height: 14px;
-  font-size: 0.71rem;
+  min-height: 13px;
+  font-size: 10.5px;
   line-height: 1.25;
   color: var(--phub-muted);
   text-align: center;
@@ -1021,52 +1100,60 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   width: 100%;
 }
 
-.phub-a-avatar-tile.is-active .phub-a-tile-sub {
-  color: color-mix(in srgb, var(--phub-accent-ink) 78%, var(--phub-muted));
-}
-
-/* 默认 User 人设头像专属金色黄边标识（还原酒馆原生 default_persona 视觉特征，亮/暗主题与选中态下均清晰醒目） */
+/* 默认 User 人设头像专属金色黄边标识 */
 .phub-a-list-ava.is-default,
 .phub-a-tile-img-wrap.is-default,
 .phub-a-ava-box.is-default,
 .phub-a-avatar-tile.is-active .phub-a-tile-img-wrap.is-default {
-  border: 2px solid #eab308 !important;
-  box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.34), 0 0 9px rgba(234, 179, 8, 0.32);
+  border: 1.5px solid #d6a12e !important;
+  box-shadow: 0 0 0 1px rgba(214, 161, 46, 0.32);
 }
 
 .phub-a-mobile-more {
   display: none;
 }
 
-/* ==================== 右栏：当前激活人设全功能主控台 ==================== */
+/* ==================== 右栏：B-3 细线虚线信笺名片风当前人设主控台 ==================== */
 .phub-a-console-card {
-  border: 1px solid var(--phub-border);
-  border-radius: 10px;
-  background: var(--phub-surface);
-  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
   box-sizing: border-box;
 }
 
-.phub-a-id-head {
+/* 顶部信笺名片框（采用跟随美化/微透白的 25% 低浓度同源表面色 --phub-card-tint，零突兀阴影、零渐变） */
+.phub-st-card {
+  background: var(--phub-card-tint);
+  border: 1px solid var(--phub-border);
+  border-radius: 8px;
+  padding: 10px 11px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.phub-st-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 13px;
   min-width: 0;
 }
 
+/* 78px 大尺寸视觉重心头像（无黑条遮脸，右下角微距相机圆点） */
 .phub-a-ava-box {
   position: relative;
-  width: 46px;
-  height: 46px;
-  border-radius: 9px;
+  width: 78px;
+  height: 78px;
+  border-radius: 7px;
   overflow: hidden;
   flex-shrink: 0;
   cursor: pointer;
   border: 1px solid var(--phub-border);
-  background: var(--phub-input-bg);
+  background: var(--phub-editor-tint);
 }
 
 .phub-a-console-ava {
@@ -1076,20 +1163,26 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   display: block;
 }
 
-.phub-a-ava-edit-hint {
+.phub-ava-cam-dot {
   position: absolute;
-  inset: auto 0 0 0;
-  padding: 2px 0;
-  background: rgba(0, 0, 0, 0.68);
-  color: #fff;
-  font-size: 0.65rem;
-  text-align: center;
-  opacity: 0;
-  transition: opacity 0.14s ease;
+  right: 4px;
+  bottom: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(24, 20, 22, 0.56);
+  backdrop-filter: blur(3px);
+  color: rgba(255, 255, 255, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: transform 0.14s ease, background 0.14s ease;
 }
 
-.phub-a-ava-box:hover .phub-a-ava-edit-hint {
-  opacity: 1;
+.phub-a-ava-box:hover .phub-ava-cam-dot {
+  background: rgba(24, 20, 22, 0.78);
+  transform: scale(1.06);
 }
 
 .phub-a-id-main {
@@ -1097,81 +1190,282 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .phub-a-id-namerow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
+/* 名字前加小铅笔原地点击重命名 */
+#phub-native-takeover-root .phub-inline-name-btn,
+.phub-modal-overlay .phub-inline-name-btn {
+  padding: 1px 5px 1px 0;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  cursor: text;
+  text-align: left;
+  transition: background 0.14s ease;
+}
+
+#phub-native-takeover-root .phub-inline-name-btn:hover,
+.phub-modal-overlay .phub-inline-name-btn:hover {
+  background: var(--phub-surface-hover);
+}
+
+.phub-name-pencil {
+  color: var(--phub-subtle);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: color 0.14s ease;
+}
+
+#phub-native-takeover-root .phub-inline-name-btn:hover .phub-name-pencil,
+.phub-modal-overlay .phub-inline-name-btn:hover .phub-name-pencil {
+  color: var(--phub-accent-ink);
+}
+
 .phub-a-console-name {
-  font-size: 0.96rem;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 20px;
   font-weight: 700;
+  line-height: 1.22;
   color: var(--phub-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.phub-a-id-note {
-  font-size: 0.77rem;
-  color: var(--phub-muted);
+.phub-inline-name-input {
+  width: 100%;
+  max-width: 210px;
+  margin: 0;
+  padding: 0 2px 1px;
+  border: 0;
+  border-bottom: 1.5px solid var(--phub-accent);
+  border-radius: 0;
+  background: transparent;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--phub-text);
+  outline: none;
+}
+
+#phub-native-takeover-root .phub-st-pin-btn,
+.phub-modal-overlay .phub-st-pin-btn {
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--phub-subtle);
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#phub-native-takeover-root .phub-st-pin-btn:hover,
+.phub-modal-overlay .phub-st-pin-btn:hover,
+#phub-native-takeover-root .phub-st-pin-btn.is-on,
+.phub-modal-overlay .phub-st-pin-btn.is-on {
+  color: var(--phub-accent-ink);
+  font-weight: 600;
+}
+
+/* 名字正下方备注区：点击一下直接原地填写 */
+#phub-native-takeover-root .phub-inline-note-btn,
+.phub-modal-overlay .phub-inline-note-btn {
+  padding: 1px 5px 1px 0;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--phub-muted);
+  text-align: left;
+  cursor: text;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
-.phub-a-id-note:hover {
-  color: var(--phub-accent-ink);
+#phub-native-takeover-root .phub-inline-note-btn.is-empty,
+.phub-modal-overlay .phub-inline-note-btn.is-empty {
+  color: var(--phub-subtle);
 }
 
-.phub-a-text-act {
-  padding: 2px 6px;
-  border: none;
-  border-radius: 5px;
+#phub-native-takeover-root .phub-inline-note-btn:hover,
+.phub-modal-overlay .phub-inline-note-btn:hover {
+  background: var(--phub-surface-hover);
+  color: var(--phub-text);
+}
+
+.phub-inline-note-input {
+  width: 100%;
+  margin: 0;
+  padding: 1px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--phub-accent);
+  border-radius: 0;
   background: transparent;
-  color: var(--phub-muted);
-  font-size: 0.76rem;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--phub-text);
+  outline: none;
+}
+
+/* 圆点 + 短竖杠锁定微开关 */
+.phub-st-locks {
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+#phub-native-takeover-root .phub-dot-lock,
+.phub-modal-overlay .phub-dot-lock {
+  padding: 2px 1px;
+  font-size: 11px;
+  color: var(--phub-subtle);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  transition: color 0.14s ease;
+}
+
+#phub-native-takeover-root .phub-dot-lock::before,
+.phub-modal-overlay .phub-dot-lock::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 99px;
+  border: 1px solid currentColor;
+  flex-shrink: 0;
+}
+
+#phub-native-takeover-root .phub-dot-lock:hover,
+.phub-modal-overlay .phub-dot-lock:hover {
+  color: var(--phub-text);
+}
+
+#phub-native-takeover-root .phub-dot-lock.is-locked,
+.phub-modal-overlay .phub-dot-lock.is-locked {
+  color: var(--phub-accent-ink);
   font-weight: 600;
+}
+
+#phub-native-takeover-root .phub-dot-lock.is-locked::before,
+.phub-modal-overlay .phub-dot-lock.is-locked::before {
+  background: var(--phub-accent-ink);
+  border-color: var(--phub-accent-ink);
+}
+
+/* 名片内部微虚线定界 + 单行短竖杠辅助操作栏（同步 丨 标签 丨 复制 丨 润色 ... 删除） */
+.phub-st-strip {
+  border-top: 1px dashed var(--phub-line-dashed);
+  padding-top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: nowrap;
+}
+
+#phub-native-takeover-root .phub-st-act-btn,
+.phub-modal-overlay .phub-st-act-btn {
+  padding: 2.5px 5px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--phub-muted);
   cursor: pointer;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
+  transition: color 0.14s ease, background 0.14s ease;
 }
 
-.phub-a-text-act:hover,
-.phub-a-text-act.is-on {
+#phub-native-takeover-root .phub-st-act-btn:hover,
+.phub-modal-overlay .phub-st-act-btn:hover,
+#phub-native-takeover-root .phub-st-act-btn.is-open,
+.phub-modal-overlay .phub-st-act-btn.is-open {
+  color: var(--phub-text);
+  background: var(--phub-surface-hover);
+}
+
+#phub-native-takeover-root .phub-st-act-btn.is-accent,
+.phub-modal-overlay .phub-st-act-btn.is-accent {
   color: var(--phub-accent-ink);
-  background: var(--phub-accent-bg);
+  font-weight: 600;
 }
 
-.phub-a-crud-strip {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-  padding-bottom: 7px;
-  border-bottom: 1px solid var(--phub-border);
+#phub-native-takeover-root .phub-st-act-btn.is-danger,
+.phub-modal-overlay .phub-st-act-btn.is-danger {
+  margin-left: auto;
+  color: var(--phub-subtle);
 }
 
-.phub-a-inline-row {
+#phub-native-takeover-root .phub-st-act-btn.is-danger:hover,
+.phub-modal-overlay .phub-st-act-btn.is-danger:hover {
+  color: var(--phub-danger-ink);
+  background: var(--phub-danger-bg);
+}
+
+.phub-tag-cnt {
+  font-size: 10.5px;
+  color: var(--phub-subtle);
+  margin-left: 2px;
+}
+
+/* 专属分组标签微虚线快编抽屉 */
+.phub-st-tag-drawer {
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px dashed var(--phub-line-dashed);
+  background: var(--phub-editor-tint);
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 6px;
+}
+
+.phub-st-tag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.phub-st-tag-title {
+  font-size: 11px;
+  color: var(--phub-muted);
+}
+
+.phub-st-tag-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.phub-st-tag-input {
+  height: 28px;
+  padding: 4px 8px;
+  font-size: 12px;
+  background: var(--phub-card-tint);
+  border-color: var(--phub-border);
 }
 
 .phub-a-inline-box {
   padding: 9px 10px;
   border-radius: 8px;
   border: 1px solid var(--phub-border);
-  background: var(--phub-input-bg);
+  background: var(--phub-card-tint);
 }
 
 .phub-a-inline-box.is-danger {
@@ -1183,140 +1477,152 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  margin-bottom: 5px;
 }
 
-/* 三大原生锁定 / 默认开关 */
-.phub-a-lock-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
+/* 无框短竖杠版本切换行 */
+.phub-st-verbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+  flex-shrink: 0;
 }
 
-.phub-a-lock-btn {
-  min-height: 30px;
-  padding: 4px 7px;
-  border-radius: 7px;
-  border: 1px solid var(--phub-border);
-  background: var(--phub-input-bg);
-  color: var(--phub-muted);
-  font-size: 0.77rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.phub-st-vertabs {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 5px;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  min-width: 0;
 }
 
-.phub-a-lock-btn:hover {
-  color: var(--phub-text);
-  border-color: var(--phub-accent);
-}
-
-.phub-a-lock-btn.is-locked {
-  border-color: var(--phub-accent);
-  background: var(--phub-accent-bg);
-  color: var(--phub-accent-ink);
-}
-
-/* 角色专属覆盖版本切换器 */
-.phub-a-variant-box {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 6px 9px;
-  border-radius: 8px;
-  border: 1px solid var(--phub-border);
-  background: var(--phub-input-bg);
-}
-
-.phub-a-var-seg {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-}
-
-.phub-a-var-opt {
-  min-height: 28px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--phub-border);
-  background: var(--phub-surface);
-  color: var(--phub-muted);
-  font-size: 0.77rem;
-  font-weight: 600;
+#phub-native-takeover-root .phub-st-vertab,
+.phub-modal-overlay .phub-st-vertab {
+  padding: 2px 1px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--phub-subtle);
+  border-bottom: 1.5px solid transparent;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  max-width: 168px;
+  transition: color 0.14s ease, border-color 0.14s ease;
 }
 
-.phub-a-var-opt:hover:not(:disabled) {
+#phub-native-takeover-root .phub-st-vertab:hover:not(:disabled),
+.phub-modal-overlay .phub-st-vertab:hover:not(:disabled) {
   color: var(--phub-text);
-  border-color: var(--phub-accent);
 }
 
-.phub-a-var-opt.is-active {
-  border-color: var(--phub-accent);
-  background: var(--phub-accent-bg);
-  color: var(--phub-accent-ink);
+#phub-native-takeover-root .phub-st-vertab.is-active,
+.phub-modal-overlay .phub-st-vertab.is-active {
+  color: var(--phub-text);
+  font-weight: 700;
+  border-bottom-color: var(--phub-accent-ink);
 }
 
-.phub-a-var-opt:disabled {
-  opacity: 0.5;
+#phub-native-takeover-root .phub-st-vertab:disabled,
+.phub-modal-overlay .phub-st-vertab:disabled {
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
+#phub-native-takeover-root .phub-st-verlink,
+.phub-modal-overlay .phub-st-verlink {
+  padding: 2px 3px;
+  font-size: 11.5px;
+  color: var(--phub-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#phub-native-takeover-root .phub-st-verlink:hover,
+.phub-modal-overlay .phub-st-verlink:hover,
+#phub-native-takeover-root .phub-st-verlink.is-on,
+.phub-modal-overlay .phub-st-verlink.is-on {
+  color: var(--phub-accent-ink);
+  font-weight: 600;
+}
+
+/* 手稿正文编辑区（未展开状态下严格使用同源 15% 微透底色 --phub-editor-tint，比上方名片框更清透和谐） */
 .phub-a-editor-wrap {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
+}
+
+.phub-st-edmeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+  font-size: 11px;
+  color: var(--phub-subtle);
+}
+
+.phub-st-edlabel {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .phub-a-editor-tools {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   flex-shrink: 0;
+  font-size: 11px;
+  color: var(--phub-subtle);
 }
 
+#phub-native-takeover-root .phub-st-zoom-link,
+.phub-modal-overlay .phub-st-zoom-link,
 .phub-a-zoom-btn {
-  padding: 2px 8px;
-  min-height: 23px;
-  border-radius: 5px;
-  border: 1px solid var(--phub-border);
-  background: var(--phub-surface);
-  color: var(--phub-text);
-  font-size: 0.74rem;
-  font-weight: 600;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--phub-muted);
+  font-size: 11px;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  gap: 3px;
+  transition: color 0.14s ease, background 0.14s ease;
 }
 
+#phub-native-takeover-root .phub-st-zoom-link:hover,
+.phub-modal-overlay .phub-st-zoom-link:hover,
 .phub-a-zoom-btn:hover {
-  border-color: var(--phub-accent);
-  background: var(--phub-accent-bg);
   color: var(--phub-accent-ink);
+  background: var(--phub-surface-hover);
 }
 
-.phub-a-desc-ta {
-  min-height: 120px;
-  font-size: 0.84rem;
-  line-height: 1.52;
+#phub-native-takeover-root .phub-a-desc-ta,
+.phub-modal-overlay .phub-a-desc-ta {
+  min-height: 130px;
+  padding: 11px 13px;
+  border-radius: 8px;
+  border: 1px solid var(--phub-border-soft);
+  background: var(--phub-editor-tint);
+  color: var(--phub-text);
+  font-size: 13px;
+  line-height: 1.62;
   resize: vertical !important;
 }
 
-/* 全视口沉浸式人设描述放大编辑器弹窗 */
+#phub-native-takeover-root .phub-a-desc-ta:focus,
+.phub-modal-overlay .phub-a-desc-ta:focus {
+  border-color: var(--phub-border);
+}
+
+/* 全视口沉浸式人设描述放大编辑器弹窗（放大后使用高不透明实色底防止底部聊天透字） */
 .phub-desc-zoom-overlay {
   z-index: 9600;
 }
@@ -1348,7 +1654,8 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-desc-zoom-name {
-  font-size: 0.96rem;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 16px;
   font-weight: 700;
   color: var(--phub-text);
   white-space: nowrap;
@@ -1357,7 +1664,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-desc-zoom-sub {
-  font-size: 0.78rem;
+  font-size: 12px;
   color: var(--phub-muted);
 }
 
@@ -1382,8 +1689,8 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   height: 100%;
   min-height: 0;
   resize: none !important;
-  font-size: 0.91rem;
-  line-height: 1.62;
+  font-size: 14px;
+  line-height: 1.65;
   padding: 13px 15px;
 }
 
@@ -1391,17 +1698,17 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border-top: 1px solid var(--phub-border);
+  border-top: 1px solid var(--phub-border-soft);
   padding-top: 6px;
+  flex-shrink: 0;
 }
 
-.phub-a-adv-toggle {
+#phub-native-takeover-root .phub-a-adv-toggle,
+.phub-modal-overlay .phub-a-adv-toggle {
   width: 100%;
-  padding: 3px 2px;
-  border: none;
-  background: transparent;
-  color: var(--phub-muted);
-  font-size: 0.76rem;
+  padding: 2px;
+  color: var(--phub-subtle);
+  font-size: 11px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1410,11 +1717,18 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   text-align: left;
 }
 
-.phub-a-adv-toggle:hover {
+.phub-st-adv-txt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#phub-native-takeover-root .phub-a-adv-toggle:hover,
+.phub-modal-overlay .phub-a-adv-toggle:hover {
   color: var(--phub-text);
 }
 
-/* 仅当桌面端（>= 761px）宿主顶栏或 MovingUI 浮动窗宽度被拖窄（<= 640px）导致左右双栏同时展示放不下时，才降级为上下堆叠；绝不可在手机端触发以免截断人设库高度 */
+/* 仅当桌面端（>= 761px）宿主顶栏或 MovingUI 浮动窗宽度被拖窄（<= 640px）时降级为上下堆叠 */
 @media (min-width: 761px) {
   @container phubroot (max-width: 640px) {
     .phub-inline-body > .phub-a-studio {
@@ -1453,42 +1767,33 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   }
 
   .phub-inline-header {
-    padding: 6px 9px;
+    padding: 7px 11px 5px;
     gap: 6px;
   }
 
   .phub-inline-title-wrap {
     flex: 1;
     min-width: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1px;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    gap: 6px;
   }
 
   .phub-inline-title {
-    font-size: 0.89rem;
-    line-height: 1.2;
+    font-size: 13.5px;
   }
 
   .phub-inline-active-sub {
     max-width: 100%;
-    width: 100%;
-    font-size: 0.74rem;
-    line-height: 1.25;
+    font-size: 11px;
   }
 
   .phub-inline-actions {
-    gap: 4px;
-  }
-
-  .phub-inline-actions .phub-btn-xs {
-    padding: 4px 7px;
-    min-height: 28px;
-    font-size: 0.75rem;
+    gap: 1px;
   }
 
   .phub-inline-body {
-    padding: 8px 9px;
+    padding: 10px 11px;
   }
 
   .phub-modal-body > .phub-a-studio,
@@ -1522,12 +1827,8 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   }
 
   .phub-a-lib-toolbar .phub-search-wrap {
-    flex: 1 1 100%;
-    min-width: 100%;
-  }
-
-  .phub-a-lib-toolbar .phub-a-view-seg {
-    margin-right: auto;
+    flex: 1 1 130px;
+    min-width: 120px;
   }
 
   .phub-a-roster-scroll,
@@ -1559,9 +1860,10 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
     flex-direction: column;
   }
 
-  .phub-a-desc-ta {
+  #phub-native-takeover-root .phub-a-desc-ta,
+  .phub-modal-overlay .phub-a-desc-ta {
     flex: 1 0 auto;
-    min-height: 180px;
+    min-height: 190px;
   }
 
   .phub-a-list-grid {
@@ -1569,8 +1871,8 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   }
 
   .phub-a-list-card {
-    min-height: 54px;
-    padding: 9px 10px;
+    min-height: 52px;
+    padding: 8px 10px;
   }
 
   .phub-a-avatar-grid {
@@ -1578,46 +1880,36 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
     gap: 8px;
   }
 
-  .phub-a-mobile-more {
+  #phub-native-takeover-root .phub-a-mobile-more,
+  .phub-modal-overlay .phub-a-mobile-more {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 7px;
-    border: 1px solid var(--phub-border);
-    background: var(--phub-input-bg);
-    color: var(--phub-text);
-    font-size: 1rem;
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    padding: 0;
+    border-radius: 6px;
+    border: 0;
+    background: transparent;
+    color: var(--phub-muted);
+    font-size: 15px;
     line-height: 1;
     cursor: pointer;
     flex-shrink: 0;
   }
 
-  .phub-a-mobile-more.is-tile {
+  #phub-native-takeover-root .phub-a-mobile-more.is-tile,
+  .phub-modal-overlay .phub-a-mobile-more.is-tile {
     position: absolute;
     top: 4px;
     right: 4px;
-    width: 28px;
-    height: 28px;
-    background: rgba(15, 17, 23, 0.72);
+    width: 21px;
+    height: 21px;
+    border-radius: 99px;
+    background: rgba(20, 16, 18, 0.46);
     color: #fff;
-    border-color: rgba(255, 255, 255, 0.25);
-    font-size: 0.88rem;
-  }
-
-  .phub-a-ava-edit-hint {
-    opacity: 1;
-  }
-
-  .phub-a-lock-btn {
-    min-height: 40px;
-    padding: 6px 4px;
-    font-size: 0.75rem;
-  }
-
-  .phub-a-var-opt {
-    min-height: 38px;
+    font-size: 11px;
   }
 }
 

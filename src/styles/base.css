@@ -4,18 +4,24 @@
 .phub-native-takeover-root {
   --phub-bg: rgba(27, 29, 36, 0.96);
   --phub-header-bg: rgba(18, 20, 26, 0.95);
-  --phub-surface: rgba(255, 255, 255, 0.055);
-  --phub-surface-hover: rgba(255, 255, 255, 0.095);
-  --phub-input-bg: rgba(0, 0, 0, 0.25);
-  --phub-border: rgba(140, 145, 160, 0.26);
+  --phub-surface: rgba(255, 255, 255, 0.05);
+  --phub-surface-hover: rgba(255, 255, 255, 0.085);
+  --phub-input-bg: rgba(0, 0, 0, 0.22);
+  --phub-card-tint: rgba(255, 255, 255, 0.055);
+  --phub-editor-tint: rgba(255, 255, 255, 0.032);
+  --phub-border: rgba(140, 145, 160, 0.16);
+  --phub-border-soft: rgba(140, 145, 160, 0.10);
+  --phub-line-dashed: rgba(140, 145, 160, 0.19);
+  --phub-sep: rgba(140, 145, 160, 0.22);
   --phub-text: var(--SmartThemeBodyColor, #e8eaf0);
-  --phub-muted: color-mix(in srgb, var(--phub-text) 68%, transparent);
-  --phub-accent: var(--SmartThemeQuoteColor, #7aa2f7);
+  --phub-muted: color-mix(in srgb, var(--phub-text) 65%, transparent);
+  --phub-subtle: color-mix(in srgb, var(--phub-text) 46%, transparent);
+  --phub-accent: var(--SmartThemeQuoteColor, #9aa5ce);
   --phub-accent-ink: var(--phub-accent);
-  --phub-accent-bg: color-mix(in srgb, var(--phub-accent) 16%, transparent);
+  --phub-accent-bg: color-mix(in srgb, var(--phub-accent) 13%, transparent);
   --phub-danger: #d9383a;
-  --phub-danger-ink: #ff8a8a;
-  --phub-danger-bg: rgba(217, 56, 58, 0.14);
+  --phub-danger-ink: #e57373;
+  --phub-danger-bg: rgba(217, 56, 58, 0.13);
 }
 
 .phub-modal-overlay {
@@ -46,30 +52,42 @@
 .phub-native-takeover-root[data-theme="cozy"] {
   --phub-bg: rgba(38, 32, 27, 0.96);
   --phub-header-bg: rgba(31, 26, 22, 0.96);
-  --phub-surface: rgba(255, 240, 225, 0.06);
-  --phub-surface-hover: rgba(255, 240, 225, 0.11);
-  --phub-input-bg: rgba(18, 14, 11, 0.45);
-  --phub-border: rgba(227, 197, 168, 0.24);
+  --phub-surface: rgba(255, 240, 225, 0.055);
+  --phub-surface-hover: rgba(255, 240, 225, 0.10);
+  --phub-input-bg: rgba(18, 14, 11, 0.36);
+  --phub-card-tint: rgba(255, 240, 225, 0.06);
+  --phub-editor-tint: rgba(255, 240, 225, 0.035);
+  --phub-border: rgba(227, 197, 168, 0.16);
+  --phub-border-soft: rgba(227, 197, 168, 0.10);
+  --phub-line-dashed: rgba(227, 197, 168, 0.20);
+  --phub-sep: rgba(227, 197, 168, 0.24);
   --phub-text: #f3e9df;
-  --phub-muted: rgba(243, 233, 223, 0.68);
+  --phub-muted: rgba(243, 233, 223, 0.65);
+  --phub-subtle: rgba(243, 233, 223, 0.45);
   --phub-accent: #e09f67;
   --phub-accent-ink: #efb482;
-  --phub-accent-bg: rgba(224, 159, 103, 0.18);
+  --phub-accent-bg: rgba(224, 159, 103, 0.14);
 }
 
 .phub-modal-overlay[data-theme="night"],
 .phub-native-takeover-root[data-theme="night"] {
   --phub-bg: rgba(17, 21, 32, 0.96);
   --phub-header-bg: rgba(13, 16, 25, 0.96);
-  --phub-surface: rgba(180, 205, 255, 0.06);
-  --phub-surface-hover: rgba(180, 205, 255, 0.11);
-  --phub-input-bg: rgba(8, 10, 16, 0.48);
-  --phub-border: rgba(130, 160, 220, 0.22);
+  --phub-surface: rgba(180, 205, 255, 0.055);
+  --phub-surface-hover: rgba(180, 205, 255, 0.10);
+  --phub-input-bg: rgba(8, 10, 16, 0.38);
+  --phub-card-tint: rgba(180, 205, 255, 0.06);
+  --phub-editor-tint: rgba(180, 205, 255, 0.035);
+  --phub-border: rgba(130, 160, 220, 0.16);
+  --phub-border-soft: rgba(130, 160, 220, 0.10);
+  --phub-line-dashed: rgba(130, 160, 220, 0.20);
+  --phub-sep: rgba(130, 160, 220, 0.24);
   --phub-text: #e6ecf8;
-  --phub-muted: rgba(205, 216, 240, 0.68);
+  --phub-muted: rgba(205, 216, 240, 0.65);
+  --phub-subtle: rgba(205, 216, 240, 0.45);
   --phub-accent: #689df6;
   --phub-accent-ink: #8ab4f8;
-  --phub-accent-bg: rgba(104, 157, 246, 0.18);
+  --phub-accent-bg: rgba(104, 157, 246, 0.14);
 }
 
 .phub-num {
@@ -156,41 +174,62 @@
 
 .phub-main-tabs {
   display: flex;
-  gap: 4px;
-  padding: 6px 14px 0;
+  gap: 6px;
+  padding: 0 14px;
   border-bottom: 1px solid var(--phub-border);
-  background: var(--phub-surface);
+  background: transparent;
   overflow-x: auto;
   flex-shrink: 0;
+  scrollbar-width: none;
 }
 
-.phub-main-tab {
-  padding: 8px 13px;
-  border: 1px solid transparent;
-  border-bottom: 2px solid transparent;
+#phub-native-takeover-root .phub-main-tab,
+.phub-modal-overlay .phub-main-tab {
+  position: relative;
+  margin: 0;
+  padding: 8px 12px;
+  min-height: 35px;
+  border: 0;
+  box-shadow: none;
   background: transparent;
   color: var(--phub-muted);
-  font-size: 0.88rem;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  border-radius: 6px 6px 0 0;
-  transition: background 0.15s ease, color 0.15s ease;
+  border-radius: 0;
+  transition: color 0.15s ease;
 }
 
-.phub-main-tab:hover {
+#phub-native-takeover-root .phub-main-tab:hover,
+.phub-modal-overlay .phub-main-tab:hover {
   color: var(--phub-text);
-  background: var(--phub-surface-hover);
+  background: transparent;
 }
 
-.phub-main-tab.active {
-  color: var(--phub-accent-ink);
-  border-bottom-color: var(--phub-accent-ink);
-  background: var(--phub-accent-bg);
+#phub-native-takeover-root .phub-main-tab.active,
+.phub-modal-overlay .phub-main-tab.active {
+  color: var(--phub-text);
+  font-weight: 700;
+  background: transparent;
+}
+
+#phub-native-takeover-root .phub-main-tab.active::after,
+.phub-modal-overlay .phub-main-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--phub-accent-ink);
 }
 
 .phub-tab-mob-only,
@@ -213,16 +252,16 @@
   }
 
   .phub-main-tabs {
-    padding: 4px 6px 0;
-    gap: 2px;
+    padding: 0 6px;
+    gap: 0;
   }
 
-  .phub-main-tab {
+  #phub-native-takeover-root .phub-main-tab,
+  .phub-modal-overlay .phub-main-tab {
     flex: 1;
-    justify-content: center;
-    min-height: 40px;
-    padding: 7px 5px;
-    font-size: 0.8rem;
+    min-height: 36px;
+    padding: 6px 4px;
+    font-size: 12.5px;
   }
 }
 

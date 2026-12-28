@@ -66,6 +66,10 @@ const SMART_FILTER_SAME_USER = '__smart_same_user__';
 const SMART_FILTER_HAS_VARIANT = '__smart_has_variant__';
 const SMART_FILTER_LOCKED = '__smart_locked__';
 
+const INLINE_CAM_SVG = `<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 5.2h2l1-1.5h5l1 1.5h2a1.3 1.3 0 0 1 1.3 1.3v5.5a1.3 1.3 0 0 1-1.3 1.3h-11a1.3 1.3 0 0 1-1.3-1.3V6.5a1.3 1.3 0 0 1 1.3-1.3Z"/><circle cx="8" cy="9" r="2.2"/></svg>`;
+
+const INLINE_PENCIL_SVG = `<svg viewBox="0 0 16 16" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.4 2.6a1.5 1.5 0 0 1 2.1 2.1L5.3 12.9 2.2 13.8l.9-3.1L11.4 2.6Z"/><path d="M9.9 4.1l2 2"/></svg>`;
+
 /**
  * 生成清爽无胶囊的单行副标（仅用于「列表」模式，用 · 分隔备注、专属版与绑定状态）
  */
@@ -334,49 +338,48 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
     `;
   }
 
+  const filterTabDefs = [
+    { key: 'all', html: `全部 <span class="phub-num">${snap.items.length}</span>` },
+  ];
+  if (hasSameNamePersonas) {
+    filterTabDefs.push({ key: SMART_FILTER_SAME_USER, html: '同名 {{user}}' });
+  }
+  if (hasAnyVariants) {
+    filterTabDefs.push({ key: SMART_FILTER_HAS_VARIANT, html: '含专属版' });
+  }
+  if (hasAnyLocks) {
+    filterTabDefs.push({ key: SMART_FILTER_LOCKED, html: '已绑定' });
+  }
+  for (const tag of allTags) {
+    filterTabDefs.push({ key: tag, html: escapeHtml(tag) });
+  }
+
   const leftLibraryHtml = `
     <section class="phub-a-left" aria-label="人设库列表">
       <div class="phub-a-lib-toolbar">
-        <div class="phub-search-wrap" style="min-width:130px;">
+        <div class="phub-search-wrap" style="min-width:126px;">
           <span class="fa-solid fa-magnifying-glass"></span>
           <input type="search" class="phub-input phub-search-input" id="phub-persona-search" value="${escapeHtml(state.searchQuery)}" placeholder="搜索名称、备注、标签..." />
         </div>
-        <div class="phub-a-view-seg" role="group" aria-label="布局切换">
-          <button type="button" class="phub-a-seg-btn ${viewMode === 'list' ? 'is-active' : ''}" data-act="set-view" data-view="list" title="列表格式（头像+名字+单行备注）">列表</button>
-          <button type="button" class="phub-a-seg-btn ${viewMode === 'avatar' ? 'is-active' : ''}" data-act="set-view" data-view="avatar" title="头像模式（头像+名字+底部单行备注基础信息）">头像</button>
+        <div class="phub-st-lib-acts" role="group" aria-label="视图与新建操作">
+          <button type="button" class="phub-st-text-switch ${viewMode === 'list' ? 'is-active' : ''}" data-act="set-view" data-view="list" title="列表格式（头像+名字+单行备注）">列表</button>
+          <span class="phub-vtick" aria-hidden="true"></span>
+          <button type="button" class="phub-st-text-switch ${viewMode === 'avatar' ? 'is-active' : ''}" data-act="set-view" data-view="avatar" title="头像模式（头像+名字+底部单行备注基础信息）">头像</button>
+          <span class="phub-vtick" aria-hidden="true"></span>
+          <button type="button" class="phub-st-act-btn" data-act="upload-new-avatar" title="上传图片创建新人设（调用酒馆原生头像裁切框）">上传</button>
+          <span class="phub-vtick" aria-hidden="true"></span>
+          <button type="button" class="phub-st-act-btn is-accent" data-act="toggle-create-persona">+ 新建</button>
         </div>
-        <button type="button" class="phub-btn phub-btn-xs" data-act="upload-new-avatar" title="上传图片创建新人设（调用酒馆原生头像裁切框）">
-          <span class="fa-solid fa-upload"></span> 上传
-        </button>
-        <button type="button" class="phub-btn phub-btn-primary phub-btn-xs" data-act="toggle-create-persona">
-          <span class="fa-solid fa-plus"></span> 新建
-        </button>
       </div>
 
       <div class="phub-a-tagbar">
         <div class="phub-a-tagscroll">
-          <button type="button" class="phub-a-tagbtn ${effectiveTag === 'all' ? 'is-active' : ''}" data-tag="all">全部 <span class="phub-num">${snap.items.length}</span></button>
-          ${
-            hasSameNamePersonas
-              ? `<button type="button" class="phub-a-tagbtn ${effectiveTag === SMART_FILTER_SAME_USER ? 'is-active' : ''}" data-tag="${SMART_FILTER_SAME_USER}">同名 {{user}}</button>`
-              : ''
-          }
-          ${
-            hasAnyVariants
-              ? `<button type="button" class="phub-a-tagbtn ${effectiveTag === SMART_FILTER_HAS_VARIANT ? 'is-active' : ''}" data-tag="${SMART_FILTER_HAS_VARIANT}">含专属版</button>`
-              : ''
-          }
-          ${
-            hasAnyLocks
-              ? `<button type="button" class="phub-a-tagbtn ${effectiveTag === SMART_FILTER_LOCKED ? 'is-active' : ''}" data-tag="${SMART_FILTER_LOCKED}">已绑定</button>`
-              : ''
-          }
-          ${allTags
+          ${filterTabDefs
             .map(
-              (tag) =>
-                `<button type="button" class="phub-a-tagbtn ${effectiveTag === tag ? 'is-active' : ''}" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`
+              (f) =>
+                `<button type="button" class="phub-a-tagbtn ${effectiveTag === f.key ? 'is-active' : ''}" data-tag="${escapeHtml(f.key)}">${f.html}</button>`
             )
-            .join('')}
+            .join('<span class="phub-vtick" aria-hidden="true"></span>')}
         </div>
         <span class="phub-a-count phub-num">${filtered.length} 项</span>
       </div>
@@ -400,56 +403,42 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
     : null;
   const effectiveNote = actMeta.note || activeItem.title || '';
 
-  // 内联重命名条
-  const renameBoxHtml =
-    state.renamingAvatarId === activeItem.avatarId
-      ? `
-        <div class="phub-a-inline-row">
-          <input type="text" class="phub-input" id="phub-inline-rename-input" value="${escapeHtml(state.renameDraftText)}" placeholder="输入新的人设显示名称..." />
-          <button type="button" class="phub-btn phub-btn-primary phub-btn-xs" data-act="confirm-rename">保存名称</button>
-          <button type="button" class="phub-btn phub-btn-xs" data-act="cancel-rename">取消</button>
-        </div>
-      `
-      : '';
+  const isEditingName = state.renamingAvatarId === activeItem.avatarId;
+  const isEditingNote = state.editingNoteAvatarId === activeItem.avatarId;
+  const isEditingTags = state.editingTagsAvatarId === activeItem.avatarId;
 
-  // 内联备注与自定义分组标签快捷编辑面板
-  const metaEditorHtml =
-    state.editingMetaAvatarId === activeItem.avatarId
-      ? `
-        <div class="phub-a-inline-box">
-          <div class="phub-form-grid">
-            <div class="phub-field">
-              <label>简短备注（区分多个同名 {{user}}，同步写入酒馆原生人设备注）</label>
-              <input type="text" class="phub-input" id="phub-inline-note-input" value="${escapeHtml(state.noteDraftText)}" placeholder="例如：南方小城少女 / 豪门真千金" />
-            </div>
-            <div class="phub-field">
-              <label>分组标签（点选已有标签快速打标，或在下方输入新标签，逗号分隔）</label>
-              ${
-                allTags.length > 0
-                  ? `<div class="phub-a-quick-tags">
-                      ${allTags
-                        .map((t) => {
-                          const currentDraftTags = (state.tagsDraftText || '')
-                            .split(/[,，]/)
-                            .map((s) => s.trim())
-                            .filter(Boolean);
-                          const on = currentDraftTags.includes(t);
-                          return `<button type="button" class="phub-char-pick-chip ${on ? 'is-bound' : ''}" data-act="toggle-quick-tag" data-qtag="${escapeHtml(t)}">${on ? '✓ ' : '+ '}${escapeHtml(t)}</button>`;
-                        })
-                        .join('')}
-                    </div>`
-                  : ''
-              }
-              <input type="text" class="phub-input" id="phub-inline-tags-input" value="${escapeHtml(state.tagsDraftText)}" placeholder="如：现代, 古风, 常用" />
-            </div>
-            <div class="phub-row-end">
-              <button type="button" class="phub-btn phub-btn-xs" data-act="cancel-meta-edit">取消</button>
-              <button type="button" class="phub-btn phub-btn-primary phub-btn-xs" data-act="save-meta-edit">保存备注与标签</button>
+  // 点击下方「标签」按钮展开的专属分组标签快编抽屉（备注已提升至名字正下方原地直填）
+  const tagEditorHtml = isEditingTags
+    ? `
+        <div class="phub-st-tag-drawer">
+          <div class="phub-st-tag-head">
+            <span class="phub-st-tag-title">分组标签（逗号分隔，点已有标签快速开关）</span>
+            <div class="phub-st-tag-acts">
+              <button type="button" class="phub-st-act-btn" data-act="cancel-tags-edit">收起</button>
+              <span class="phub-vtick" aria-hidden="true"></span>
+              <button type="button" class="phub-st-act-btn is-accent" data-act="save-tags-edit">保存</button>
             </div>
           </div>
+          ${
+            allTags.length > 0
+              ? `<div class="phub-a-quick-tags">
+                  ${allTags
+                    .map((t) => {
+                      const currentDraftTags = (state.tagsDraftText || '')
+                        .split(/[,，]/)
+                        .map((s) => s.trim())
+                        .filter(Boolean);
+                      const on = currentDraftTags.includes(t);
+                      return `<button type="button" class="phub-char-pick-chip ${on ? 'is-bound' : ''}" data-act="toggle-quick-tag" data-qtag="${escapeHtml(t)}">${on ? '✓ ' : '+ '}${escapeHtml(t)}</button>`;
+                    })
+                    .join('')}
+                </div>`
+              : ''
+          }
+          <input type="text" class="phub-input phub-st-tag-input" id="phub-inline-tags-input" value="${escapeHtml(state.tagsDraftText)}" placeholder="输入标签如：现代, 古风, 常用（回车直接保存）" />
         </div>
       `
-      : '';
+    : '';
 
   // 两步防误触删除确认条
   const deleteConfirmHtml =
@@ -544,139 +533,136 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
 
   const shownEditorText = isVariantLive ? actVState.activeVariant.description : actVState.baseText;
 
+  const shortForkLabel = curChar
+    ? `+ 存${curChar.length > 7 ? `${curChar.slice(0, 6)}…` : curChar}专属`
+    : '+ 存角色专属版';
+
   const rightConsoleHtml = `
     <section class="phub-a-right" aria-label="当前人设主控台">
       <div class="phub-a-console-card">
-        <!-- 1. 顶部身份与全套原生操作栏 -->
-        <div class="phub-a-id-head">
-          <div class="phub-a-ava-box ${activeItem.isDefault ? 'is-default' : ''}" data-act="change-current-avatar" title="点击更换当前人设头像（支持酒馆原生裁切）">
-            <img class="phub-a-console-ava" src="${escapeHtml(activeItem.thumbnailUrl)}" alt="${escapeHtml(activeItem.name)}" onerror="this.src='/img/user-default.png'" />
-            <span class="phub-a-ava-edit-hint">换头像</span>
+        <!-- 1. 细线信笺名片框（同源 25% 柔和微底 + 内部微虚线 + 短竖杠丨分隔） -->
+        <div class="phub-st-card">
+          <div class="phub-st-head">
+            <div class="phub-a-ava-box ${activeItem.isDefault ? 'is-default' : ''}" data-act="change-current-avatar" title="点击更换当前人设头像（支持酒馆原生裁切）">
+              <img class="phub-a-console-ava" src="${escapeHtml(activeItem.thumbnailUrl)}" alt="${escapeHtml(activeItem.name)}" onerror="this.src='/img/user-default.png'" />
+              <span class="phub-ava-cam-dot" aria-hidden="true">${INLINE_CAM_SVG}</span>
+            </div>
+
+            <div class="phub-a-id-main">
+              <!-- 名字前加小铅笔：点击直接原地修改名称 -->
+              <div class="phub-a-id-namerow">
+                ${
+                  isEditingName
+                    ? `<input type="text" class="phub-inline-name-input" id="phub-inline-rename-input" value="${escapeHtml(state.renameDraftText)}" placeholder="输入名称回车保存..." aria-label="编辑人设显示名称" />`
+                    : `<button type="button" class="phub-inline-name-btn" data-act="start-inline-rename" title="点击直接原地重命名">
+                        <span class="phub-name-pencil">${INLINE_PENCIL_SVG}</span>
+                        <span class="phub-a-console-name">${escapeHtml(activeItem.name)}</span>
+                      </button>`
+                }
+                <button type="button" class="phub-st-pin-btn ${actMeta.pinned ? 'is-on' : ''}" data-act="toggle-pin" data-id="${escapeHtml(activeItem.avatarId)}" title="${actMeta.pinned ? '取消置顶' : '置顶此人设'}">
+                  ${actMeta.pinned ? '已置顶' : '置顶'}
+                </button>
+              </div>
+
+              <!-- 名字正下方备注区：点击一下直接原地填写 -->
+              ${
+                isEditingNote
+                  ? `<input type="text" class="phub-inline-note-input" id="phub-inline-note-input" value="${escapeHtml(state.noteDraftText)}" placeholder="填写简短备注（回车或点空白处自动保存）..." aria-label="编辑人设备注" />`
+                  : `<button type="button" class="phub-inline-note-btn ${effectiveNote ? '' : 'is-empty'}" data-act="start-inline-note" title="点击直接填写或修改备注">
+                      ${effectiveNote ? escapeHtml(effectiveNote) : '点击直接填写备注...'}
+                    </button>`
+              }
+
+              <!-- 三大酒馆原生锁定 / 默认微开关（圆点 + 短竖杠丨，彻底告别巨大空框） -->
+              <div class="phub-st-locks" role="group" aria-label="人设锁定与默认绑定">
+                <button type="button" class="phub-dot-lock ${activeItem.isChatLocked ? 'is-locked' : ''}" data-act="toggle-lock" data-scope="chat" title="将此人设锁定到当前聊天存档（仅影响本对话）">
+                  <span>${activeItem.isChatLocked ? '已锁聊天' : '锁聊天'}</span>
+                </button>
+                <span class="phub-vtick" aria-hidden="true"></span>
+                <button type="button" class="phub-dot-lock ${activeItem.isBoundToCurrentChar ? 'is-locked' : ''}" data-act="toggle-lock" data-scope="character" title="将此人设绑定到当前角色卡（每次打开该角色自动切换为此人设）">
+                  <span>${activeItem.isBoundToCurrentChar ? '已锁角色' : '锁角色'}${activeItem.connectionsCount > 1 ? ` (${activeItem.connectionsCount})` : ''}</span>
+                </button>
+                <span class="phub-vtick" aria-hidden="true"></span>
+                <button type="button" class="phub-dot-lock ${activeItem.isDefault ? 'is-locked' : ''}" data-act="toggle-lock" data-scope="default" title="设为全局默认人设（新开无绑定角色聊天时默认使用）">
+                  <span>${activeItem.isDefault ? '默认' : '设默认'}</span>
+                </button>
+              </div>
+            </div>
           </div>
-          <div class="phub-a-id-main">
-            <div class="phub-a-id-namerow">
-              <span class="phub-a-console-name">${escapeHtml(activeItem.name)}</span>
-              <button type="button" class="phub-a-text-act ${actMeta.pinned ? 'is-on' : ''}" data-act="toggle-pin" data-id="${escapeHtml(activeItem.avatarId)}" title="${actMeta.pinned ? '取消置顶' : '置顶此人设'}">
-                <span class="fa-solid fa-thumbtack"></span> ${actMeta.pinned ? '已置顶' : '置顶'}
-              </button>
-            </div>
-            <div class="phub-a-id-note" data-act="open-meta-edit" title="点击编辑备注与分组标签">
-              ${
-                effectiveNote
-                  ? escapeHtml(effectiveNote)
-                  : '点击添加备注与标签（方便区分同名 {{user}}）'
-              }
-              ${
-                actMeta.tags.length > 0
-                  ? ` · ${escapeHtml(actMeta.tags.join(' / '))}`
-                  : ''
-              }
-            </div>
+
+          <!-- 内部微虚线定界 + 单行短竖杠辅助操作栏：同步 丨 标签 丨 复制 丨 润色 ... 删除 -->
+          <div class="phub-st-strip">
+            <button type="button" class="phub-st-act-btn" data-act="sync-name-chat" title="为当前对话所有用户消息同步此人设名称与头像">同步</button>
+            <span class="phub-vtick" aria-hidden="true"></span>
+            <button type="button" class="phub-st-act-btn ${isEditingTags ? 'is-open' : ''}" data-act="toggle-tag-editor" title="管理此人设的分组标签${actMeta.tags.length > 0 ? `：${escapeHtml(actMeta.tags.join(' / '))}` : ''}">
+              标签${actMeta.tags.length > 0 ? `<span class="phub-tag-cnt phub-num">(${actMeta.tags.length})</span>` : ''}
+            </button>
+            <span class="phub-vtick" aria-hidden="true"></span>
+            <button type="button" class="phub-st-act-btn" data-act="duplicate-persona" title="复制此人设（含原头像克隆）">复制</button>
+            <span class="phub-vtick" aria-hidden="true"></span>
+            <button type="button" class="phub-st-act-btn" data-act="send-current-to-weaver" title="送入 AI 生成与润色页">润色</button>
+            <button type="button" class="phub-st-act-btn is-danger" data-act="ask-delete-persona" title="彻底删除此人设">删除</button>
           </div>
         </div>
 
-        <!-- 快捷动作条：重命名 / 同步用户名（为所有消息设置用户名） / 备注与标签 / 复制 / AI 润色 / 删除 -->
-        <div class="phub-a-crud-strip">
-          <button type="button" class="phub-btn phub-btn-xs" data-act="open-rename" title="修改此人设的显示名称">
-            <span class="fa-solid fa-pen"></span> 重命名
-          </button>
-          <button type="button" class="phub-btn phub-btn-xs" data-act="sync-name-chat" title="点击为所有消息设置用户名（将当前聊天所有已发送的用户消息同步为此人设名称与头像）">
-            <span class="fa-solid fa-arrows-rotate"></span> 同步用户名
-          </button>
-          <button type="button" class="phub-btn phub-btn-xs ${state.editingMetaAvatarId === activeItem.avatarId ? 'phub-btn-active' : ''}" data-act="open-meta-edit" title="添加或修改简短备注与自定义分组标签">
-            <span class="fa-solid fa-tag"></span> 备注与标签
-          </button>
-          <button type="button" class="phub-btn phub-btn-xs" data-act="duplicate-persona" title="复制此人设（含原头像克隆）">
-            <span class="fa-solid fa-clone"></span> 复制
-          </button>
-          <button type="button" class="phub-btn phub-btn-xs" data-act="send-current-to-weaver" title="送入 AI 生成与润色页">
-            <span class="fa-solid fa-wand-magic-sparkles"></span> AI 润色
-          </button>
-          <button type="button" class="phub-btn phub-btn-xs phub-danger-hover" data-act="ask-delete-persona" style="margin-left:auto;" title="彻底删除此人设">
-            <span class="fa-solid fa-trash-can"></span> 删除
-          </button>
-        </div>
-
-        ${renameBoxHtml}
-        ${metaEditorHtml}
+        ${tagEditorHtml}
         ${deleteConfirmHtml}
 
-        <!-- 2. 三大酒馆原生锁定 / 绑定开关（锁定聊天 / 锁定角色 / 设为默认） -->
-        <div class="phub-a-lock-grid" role="group" aria-label="人设锁定与默认绑定">
-          <button type="button" class="phub-a-lock-btn ${activeItem.isChatLocked ? 'is-locked' : ''}" data-act="toggle-lock" data-scope="chat" title="将此人设锁定到当前聊天存档（仅影响本对话）">
-            <span class="fa-solid ${activeItem.isChatLocked ? 'fa-lock' : 'fa-comments'}"></span>
-            <span>${activeItem.isChatLocked ? '已锁当前聊天' : '锁定聊天'}</span>
-          </button>
-          <button type="button" class="phub-a-lock-btn ${activeItem.isBoundToCurrentChar ? 'is-locked' : ''}" data-act="toggle-lock" data-scope="character" title="将此人设绑定到当前角色卡（每次打开该角色自动切换为此人设）">
-            <span class="fa-solid ${activeItem.isBoundToCurrentChar ? 'fa-user-lock' : 'fa-user-check'}"></span>
-            <span>${activeItem.isBoundToCurrentChar ? '已锁当前角色' : '锁定角色'}${activeItem.connectionsCount > 1 ? ` (${activeItem.connectionsCount})` : ''}</span>
-          </button>
-          <button type="button" class="phub-a-lock-btn ${activeItem.isDefault ? 'is-locked' : ''}" data-act="toggle-lock" data-scope="default" title="设为全局默认人设（新开无绑定角色聊天时默认使用）">
-            <span class="fa-solid fa-crown"></span>
-            <span>${activeItem.isDefault ? '全局默认人设' : '设为默认'}</span>
-          </button>
-        </div>
-
-        <!-- 3. 单人设多版本 · 角色关联专属覆盖快速切换器 -->
-        <div class="phub-a-variant-box">
-          <div class="phub-between" style="gap:6px;">
-            <span style="font-size:0.81rem;font-weight:700;">
-              角色专属覆盖版本
-              ${curChar ? `<span class="phub-muted" style="font-weight:400;">· 当前角色：${escapeHtml(curChar)}</span>` : ''}
-            </span>
-            <button type="button" class="phub-a-text-act ${state.managingVariantsKey === actKey ? 'is-on' : ''}" data-act="toggle-variant-drawer">
-              <span class="fa-solid fa-layer-group"></span> 多版本管理${actVState.variants.length > 0 ? ` (${actVState.variants.length})` : ''}
+        <!-- 2. 单人设多版本 · 角色关联专属覆盖极简短竖杠切换行 -->
+        <div class="phub-st-verbar">
+          <div class="phub-st-vertabs">
+            <button type="button" class="phub-st-vertab ${!isVariantLive ? 'is-active' : ''}" data-act="switch-to-base-mode">
+              通用原版
             </button>
-          </div>
-          <div class="phub-a-var-seg">
-            <button type="button" class="phub-a-var-opt ${!isVariantLive ? 'is-active' : ''}" data-act="switch-to-base-mode">
-              默认通用原版
-            </button>
+            <span class="phub-vtick" aria-hidden="true"></span>
             ${
               isVariantLive
-                ? `<button type="button" class="phub-a-var-opt is-active" data-act="toggle-variant-drawer">
-                    生效中：${escapeHtml(actVState.activeVariant.name)}
+                ? `<button type="button" class="phub-st-vertab is-active" data-act="toggle-variant-drawer">
+                    ${escapeHtml(actVState.activeVariant.name)}
                   </button>`
                 : boundVariantForCurChar
-                  ? `<button type="button" class="phub-a-var-opt" data-act="enable-cur-char-variant" data-vid="${escapeHtml(boundVariantForCurChar.id)}">
+                  ? `<button type="button" class="phub-st-vertab" data-act="enable-cur-char-variant" data-vid="${escapeHtml(boundVariantForCurChar.id)}">
                       启用：${escapeHtml(boundVariantForCurChar.name)}
                     </button>`
-                  : `<button type="button" class="phub-a-var-opt" data-act="quick-fork-cur-char" ${!curChar ? 'disabled title="请先进入一个角色卡"' : ''}>
-                      + 存为当前角色专属版
+                  : `<button type="button" class="phub-st-vertab" data-act="quick-fork-cur-char" ${!curChar ? 'disabled title="请先进入一个角色卡"' : ''}>
+                      ${escapeHtml(shortForkLabel)}
                     </button>`
             }
           </div>
+          <button type="button" class="phub-st-verlink ${state.managingVariantsKey === actKey ? 'is-on' : ''}" data-act="toggle-variant-drawer">
+            多版本${actVState.variants.length > 0 ? ` <span class="phub-num">(${actVState.variants.length})</span>` : ''} ›
+          </button>
         </div>
 
         ${variantDrawerHtml}
 
-        <!-- 4. 实时同步人设描述正文编辑区（支持右下角拖拽拉高 + 一键全屏放大编辑） -->
+        <!-- 3. 实时同步人设描述手稿编辑区（与上方名片框严格同源 RGB 颜色，浓度更清透约 15%） -->
         <div class="phub-a-editor-wrap">
-          <div class="phub-between" style="gap:6px;">
-            <span class="phub-muted" style="font-size:0.79rem;">
+          <div class="phub-st-edmeta">
+            <span class="phub-st-edlabel">
               ${
                 isVariantLive
-                  ? `正在编辑：<strong style="color:var(--phub-accent-ink);">专属版「${escapeHtml(actVState.activeVariant.name)}」</strong>（切至其他角色自动恢复原版）`
-                  : `正在编辑：<strong>默认通用原版设定</strong>`
+                  ? `专属版「<strong style="color:var(--phub-accent-ink);">${escapeHtml(actVState.activeVariant.name)}</strong>」生效中`
+                  : '通用原版手稿'
               }
             </span>
             <div class="phub-a-editor-tools">
-              <span class="phub-muted phub-num" style="font-size:0.78rem;" id="phub-live-desc-stat">
+              <span class="phub-num" id="phub-live-desc-stat">
                 ${shownEditorText.length} 字${snap.activeTokenCount ? ` · ${snap.activeTokenCount} Tokens` : ''}
               </span>
-              <button type="button" class="phub-a-zoom-btn" data-act="zoom-live-desc" title="打开大窗口沉浸放大编辑（实时自动同步保存）">
-                <span class="fa-solid fa-up-right-and-down-left-from-center"></span>
-                <span>放大编辑</span>
+              <span class="phub-vtick" aria-hidden="true"></span>
+              <button type="button" class="phub-st-zoom-link" data-act="zoom-live-desc" title="打开大窗口沉浸放大编辑（实时自动同步保存）">
+                ⤢ 放大
               </button>
             </div>
           </div>
           <textarea class="phub-textarea phub-a-desc-ta" id="phub-live-persona-desc" rows="10" placeholder="在此直接编写或粘贴人设设定（实时自动同步至酒馆，无需手动点保存）...">${escapeHtml(shownEditorText)}</textarea>
         </div>
 
-        <!-- 5. 折叠式原生进阶设置（世界书 · 同步名字 · 注入位置与深度） -->
+        <!-- 4. 折叠式原生进阶设置（世界书 · 同步名字 · 注入位置与深度） -->
         <div class="phub-a-adv-bar">
           <button type="button" class="phub-a-adv-toggle" data-act="toggle-native-adv">
-            <span>原生进阶：世界书 (${escapeHtml(activeItem.lorebook || '无')}) · 注入位置 (${escapeHtml(posSummary)})</span>
+            <span class="phub-st-adv-txt">进阶 · 世界书 (${escapeHtml(activeItem.lorebook || '无')}) · ${escapeHtml(posSummary)}</span>
             <span class="fa-solid ${state.showNativeAdvanced ? 'fa-chevron-up' : 'fa-chevron-down'}"></span>
           </button>
           ${advNativeHtml}
@@ -1121,22 +1107,109 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
     state.newPersonaDesc = e.target.value;
   });
 
-  // 内联重命名与备注/标签草稿绑定
+  // 原地重命名输入框（回车或失焦自动提交，Esc 取消）
   const renameIn = bodyEl.querySelector('#phub-inline-rename-input');
-  renameIn?.addEventListener('input', (e) => {
-    state.renameDraftText = e.target.value;
+  if (renameIn) {
+    let renameHandled = false;
+    const finishRename = async (cancel = false) => {
+      if (renameHandled) return;
+      renameHandled = true;
+      if (cancel) {
+        state.renamingAvatarId = '';
+        rerender();
+        return;
+      }
+      const val = renameIn.value.trim();
+      state.renamingAvatarId = '';
+      if (!val || val === activeItem.name) {
+        rerender();
+        return;
+      }
+      try {
+        await renameNativePersona(activeItem.avatarId, val);
+        notify('success', `已重命名为「${val}」`);
+        fullRender();
+      } catch (err) {
+        notify('error', err instanceof Error ? err.message : String(err));
+        rerender();
+      }
+    };
+
+    renameIn.addEventListener('input', (e) => {
+      state.renameDraftText = e.target.value;
+    });
+    renameIn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        finishRename(false);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        finishRename(true);
+      }
+    });
+    renameIn.addEventListener('blur', () => {
+      finishRename(false);
+    });
+  }
+
+  // 原地备注输入框（点击名字下方备注直接编辑，回车或失焦自动保存，Esc 取消）
+  const noteIn = bodyEl.querySelector('#phub-inline-note-input');
+  if (noteIn) {
+    let noteHandled = false;
+    const prevNote = (activeItem.meta.note || activeItem.title || '').trim();
+    const finishNote = (cancel = false) => {
+      if (noteHandled) return;
+      noteHandled = true;
+      state.editingNoteAvatarId = '';
+      if (cancel) {
+        rerender();
+        return;
+      }
+      const noteVal = noteIn.value.trim();
+      if (noteVal === prevNote) {
+        rerender();
+        return;
+      }
+      setPersonaMeta(activeItem.avatarId, { note: noteVal });
+      updateNativePersonaDescriptor(activeItem.avatarId, { title: noteVal });
+      notify('success', noteVal ? '备注已保存' : '已清空备注');
+      rerender();
+    };
+
+    noteIn.addEventListener('input', (e) => {
+      state.noteDraftText = e.target.value;
+    });
+    noteIn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        finishNote(false);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        finishNote(true);
+      }
+    });
+    noteIn.addEventListener('blur', () => {
+      finishNote(false);
+    });
+  }
+
+  // 标签抽屉输入框（支持回车快速保存）
+  const tagsIn = bodyEl.querySelector('#phub-inline-tags-input');
+  tagsIn?.addEventListener('input', (e) => {
+    state.tagsDraftText = e.target.value;
   });
-  renameIn?.addEventListener('keydown', (e) => {
+  tagsIn?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      bodyEl.querySelector('[data-act="confirm-rename"]')?.click();
+      bodyEl.querySelector('[data-act="save-tags-edit"]')?.click();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      state.editingTagsAvatarId = '';
+      rerender();
     }
-  });
-  bodyEl.querySelector('#phub-inline-note-input')?.addEventListener('input', (e) => {
-    state.noteDraftText = e.target.value;
-  });
-  bodyEl.querySelector('#phub-inline-tags-input')?.addEventListener('input', (e) => {
-    state.tagsDraftText = e.target.value;
   });
 
   // 原生注入位置 / 深度 / 角色变更
@@ -1434,6 +1507,8 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
           return;
         }
         state.renamingAvatarId = '';
+        state.editingNoteAvatarId = '';
+        state.editingTagsAvatarId = '';
         state.editingMetaAvatarId = '';
         state.confirmDeleteAvatarId = '';
         await selectNativePersona(id);
@@ -1519,50 +1594,43 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
         return;
       }
 
-      if (act === 'open-rename') {
-        if (state.renamingAvatarId === activeItem.avatarId) {
-          state.renamingAvatarId = '';
-        } else {
-          state.renamingAvatarId = activeItem.avatarId;
-          state.renameDraftText = activeItem.name;
-        }
+      if (act === 'start-inline-rename' || act === 'open-rename') {
+        state.renamingAvatarId = activeItem.avatarId;
+        state.renameDraftText = activeItem.name;
+        state.editingNoteAvatarId = '';
         rerender();
-        bodyEl.querySelector('#phub-inline-rename-input')?.focus();
+        const inputEl = bodyEl.querySelector('#phub-inline-rename-input');
+        if (inputEl) {
+          inputEl.focus();
+          inputEl.select();
+        }
         return;
       }
 
-      if (act === 'cancel-rename') {
+      if (act === 'start-inline-note') {
+        state.editingNoteAvatarId = activeItem.avatarId;
+        state.noteDraftText = activeItem.meta.note || activeItem.title || '';
         state.renamingAvatarId = '';
         rerender();
-        return;
-      }
-
-      if (act === 'confirm-rename') {
-        const val = (bodyEl.querySelector('#phub-inline-rename-input')?.value || '').trim();
-        if (!val) {
-          notify('warning', '人设名称不能为空');
-          return;
-        }
-        try {
-          await renameNativePersona(activeItem.avatarId, val);
-          state.renamingAvatarId = '';
-          notify('success', `已重命名为「${val}」`);
-          fullRender();
-        } catch (err) {
-          notify('error', err instanceof Error ? err.message : String(err));
+        const inputEl = bodyEl.querySelector('#phub-inline-note-input');
+        if (inputEl) {
+          inputEl.focus();
+          inputEl.select();
         }
         return;
       }
 
-      if (act === 'open-meta-edit') {
-        if (state.editingMetaAvatarId === activeItem.avatarId) {
-          state.editingMetaAvatarId = '';
+      if (act === 'toggle-tag-editor' || act === 'open-meta-edit') {
+        if (state.editingTagsAvatarId === activeItem.avatarId) {
+          state.editingTagsAvatarId = '';
         } else {
-          state.editingMetaAvatarId = activeItem.avatarId;
-          state.noteDraftText = activeItem.meta.note || activeItem.title || '';
+          state.editingTagsAvatarId = activeItem.avatarId;
           state.tagsDraftText = activeItem.meta.tags.join(', ');
         }
         rerender();
+        if (state.editingTagsAvatarId === activeItem.avatarId) {
+          bodyEl.querySelector('#phub-inline-tags-input')?.focus();
+        }
         return;
       }
 
@@ -1571,9 +1639,6 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
         if (!qtag) return;
         const currentInput =
           bodyEl.querySelector('#phub-inline-tags-input')?.value ?? state.tagsDraftText ?? '';
-        const noteInput =
-          bodyEl.querySelector('#phub-inline-note-input')?.value ?? state.noteDraftText ?? '';
-        state.noteDraftText = noteInput;
         const list = currentInput
           .split(/[,，]/)
           .map((s) => s.trim())
@@ -1586,23 +1651,22 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
         return;
       }
 
-      if (act === 'cancel-meta-edit') {
-        state.editingMetaAvatarId = '';
+      if (act === 'cancel-tags-edit' || act === 'cancel-meta-edit') {
+        state.editingTagsAvatarId = '';
         rerender();
         return;
       }
 
-      if (act === 'save-meta-edit') {
-        const noteVal = (bodyEl.querySelector('#phub-inline-note-input')?.value || '').trim();
-        const tagsVal = bodyEl.querySelector('#phub-inline-tags-input')?.value || '';
+      if (act === 'save-tags-edit' || act === 'save-meta-edit') {
+        const tagsVal =
+          bodyEl.querySelector('#phub-inline-tags-input')?.value ?? state.tagsDraftText ?? '';
         const tags = tagsVal
           .split(/[,，]/)
           .map((s) => s.trim())
           .filter(Boolean);
-        setPersonaMeta(activeItem.avatarId, { note: noteVal, tags });
-        updateNativePersonaDescriptor(activeItem.avatarId, { title: noteVal });
-        state.editingMetaAvatarId = '';
-        notify('success', '备注与分组标签已保存');
+        setPersonaMeta(activeItem.avatarId, { tags });
+        state.editingTagsAvatarId = '';
+        notify('success', '分组标签已保存');
         rerender();
         return;
       }

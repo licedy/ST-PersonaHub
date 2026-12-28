@@ -96,6 +96,8 @@ const hubSession = {
   newPersonaDesc: '',
   renamingAvatarId: '',
   renameDraftText: '',
+  editingNoteAvatarId: '',
+  editingTagsAvatarId: '',
   editingMetaAvatarId: '',
   noteDraftText: '',
   tagsDraftText: '',
@@ -667,19 +669,21 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
               <span id="phub-header-bg-status">${renderHeaderBgTaskBadge()}</span>
             </div>
             <div class="phub-inline-actions">
-              <button type="button" class="phub-btn phub-btn-xs" data-action="native-backup" title="导出酒馆原生人设备份">
+              <button type="button" class="phub-top-quiet-btn" data-action="native-backup" title="导出酒馆原生人设备份">
                 <span class="fa-solid fa-download"></span><span class="phub-hide-xs"> 备份</span>
               </button>
-              <button type="button" class="phub-btn phub-btn-xs" data-action="native-restore" title="导入恢复酒馆原生人设备份">
+              <button type="button" class="phub-top-quiet-btn" data-action="native-restore" title="导入恢复酒馆原生人设备份">
                 <span class="fa-solid fa-upload"></span><span class="phub-hide-xs"> 恢复</span>
               </button>
-              <button type="button" class="phub-btn phub-btn-xs" data-action="popout-standalone-modal" title="以独立悬浮窗口打开人设管家">
-                <span class="phub-hide-xs">独立窗口</span><span class="fa-solid fa-up-right-from-square"></span>
+              <button type="button" class="phub-top-quiet-btn" data-action="popout-standalone-modal" title="以独立悬浮窗口打开人设管家">
+                <span class="phub-hide-xs">独立窗 </span><span class="fa-solid fa-up-right-from-square"></span>
               </button>
-              <button type="button" class="phub-btn phub-btn-xs" data-action="switch-to-native-ui" title="临时切回查看酒馆原生用户设定面板">
+              <span class="phub-vtick" aria-hidden="true"></span>
+              <button type="button" class="phub-top-quiet-btn" data-action="switch-to-native-ui" title="临时切回查看酒馆原生用户设定面板">
                 <span class="phub-lbl-desk">原生界面</span><span class="phub-lbl-mob">原生</span>
               </button>
-              <button type="button" class="phub-btn phub-btn-xs" data-action="disable-native-takeover" title="关闭接管原生面板，恢复酒馆原样并沿用单独入口打开人设管家">
+              <span class="phub-vtick" aria-hidden="true"></span>
+              <button type="button" class="phub-top-quiet-btn" data-action="disable-native-takeover" title="关闭接管原生面板，恢复酒馆原样并沿用单独入口打开人设管家">
                 <span class="phub-lbl-desk">关闭接管</span><span class="phub-lbl-mob">关接管</span>
               </button>
             </div>
