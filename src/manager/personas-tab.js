@@ -70,8 +70,6 @@ const INLINE_CAM_SVG = `<svg viewBox="0 0 16 16" width="10" height="10" fill="no
 
 const INLINE_PENCIL_SVG = `<svg viewBox="0 0 16 16" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.4 2.6a1.5 1.5 0 0 1 2.1 2.1L5.3 12.9 2.2 13.8l.9-3.1L11.4 2.6Z"/><path d="M9.9 4.1l2 2"/></svg>`;
 
-const INLINE_BIND_MINI_SVG = `<svg viewBox="0 0 12 12" width="8.5" height="8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 7.2l2.4-2.4"/><path d="M3.6 8.4l-.8.8a1.7 1.7 0 0 1-2.4-2.4l1.3-1.3a1.7 1.7 0 0 1 2.4 0"/><path d="M8.4 3.6l.8-.8a1.7 1.7 0 0 1 2.4 2.4L10.3 6.5a1.7 1.7 0 0 1-2.4 0"/></svg>`;
-
 /**
  * 生成清爽无胶囊的单行副标（仅用于「列表」模式，用 · 分隔备注、专属版与绑定状态）
  */
@@ -283,7 +281,7 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
                     p.isBoundToCurrentChar
                       ? `已绑定当前角色（共绑定 ${p.connectionsCount} 个角色）`
                       : `已绑定 ${p.connectionsCount} 个角色`
-                  )}">${INLINE_BIND_MINI_SVG}<span>${p.connectionsCount}</span></span>`
+                  )}">${p.connectionsCount}</span>`
                 : '';
             return `
           <div class="phub-a-avatar-tile ${p.isActive ? 'is-active' : ''}" data-act="select-persona" data-id="${escapeHtml(p.avatarId)}" title="${escapeHtml(fullTip)}">
@@ -333,7 +331,7 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
   if (hasSameAsCurrentPersonas) {
     filterTabDefs.push({
       key: SMART_FILTER_SAME_USER,
-      html: '与当前同名',
+      html: '同名',
       tip: `仅显示与当前「${activeItem.name}」同名的人设（共 ${sameAsCurrentCount} 项）`,
     });
   }
@@ -1567,14 +1565,9 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
       }
 
       if (act === 'change-current-avatar') {
-        const ok = await triggerNativeAvatarChange(activeItem.avatarId);
+        const ok = triggerNativeAvatarChange(activeItem.avatarId);
         if (!ok) {
-          notify('warning', '当前环境未检测到酒馆原生换头像按钮');
-        } else {
-          // 监听文件上传完成后自动刷新头像缩略图缓存
-          setTimeout(() => {
-            bumpAvatarThumbnailCache(activeItem.avatarId);
-          }, 1500);
+          notify('warning', '当前环境未检测到可用人设头像，请先创建或选择人设');
         }
         return;
       }

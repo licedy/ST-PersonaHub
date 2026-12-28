@@ -4,6 +4,8 @@
  * 不依赖相对层级路径（兼容全局扩展目录与单用户 data 扩展目录），不依赖 Node 私有接口。
  */
 
+import { PHUB_STATE_CHANGED_EVENT } from '../constants.js';
+
 export function getSTContext() {
   try {
     return globalThis.SillyTavern?.getContext?.() ?? null;
@@ -238,6 +240,7 @@ export function getRecentChatHistoryText(limit = 15) {
 
 let cachedPersonasMod = null;
 let cachedScriptMod = null;
+let cachedPopupMod = null;
 const avatarCacheBustMap = new Map();
 
 async function loadNativePersonasModule() {
@@ -255,6 +258,16 @@ async function loadNativeScriptModule() {
   try {
     cachedScriptMod = await import('/script.js');
     return cachedScriptMod;
+  } catch {
+    return null;
+  }
+}
+
+async function loadNativePopupModule() {
+  if (cachedPopupMod) return cachedPopupMod;
+  try {
+    cachedPopupMod = await import('/scripts/popup.js');
+    return cachedPopupMod;
   } catch {
     return null;
   }
@@ -870,50 +883,373 @@ export async function deleteNativePersona(avatarId) {
   return { deletedId: target, nextAvatar };
 }
 
-/**
- * 调用酒馆原生「上传新头像创建人设」（完整保留酒馆原生图片裁切框）
- */
-export function triggerNativeAvatarUploadNew() {
-  if (typeof document === 'undefined') return false;
-  const overwriteIn = document.getElementById('avatar_upload_overwrite');
-  if (overwriteIn) overwriteIn.value = '';
-  const uploadTile = document.querySelector('#user_avatar_block .avatar_upload');
-  if (uploadTile) {
-    uploadTile.click();
-    return true;
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(new Error('读取所选图片文件失败'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function dataUrlToBlob(dataUrl, fallbackMime = 'image/png') {
+  const str = String(dataUrl || '');
+  const commaIdx = str.indexOf(',');
+  if (!str.startsWith('data:') || commaIdx < 0) return null;
+  const header = str.slice(5, commaIdx);
+  const mime = header.split(';')[0] || fallbackMime;
+  const b64 = str.slice(commaIdx + 1);
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) {
+    bytes[i] = bin.charCodeAt(i);
   }
-  const fileIn = document.getElementById('avatar_upload_file');
-  if (fileIn) {
-    fileIn.click();
-    return true;
-  }
-  return false;
+  return new Blob([bytes], { type: mime });
+}
+
+function cropDataUrlWithRect(rawDataUrl, rect) {
+  return new Promise((resolve) => {
+    if (
+      typeof document === 'undefined' ||
+      !rect ||
+      !Number.isFinite(Number(rect.width)) ||
+      !Number.isFinite(Number(rect.height)) ||
+      Number(rect.width) <= 0 ||
+      Number(rect.height) <= 0
+    ) {
+      resolve(rawDataUrl);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const sx = Math.max(0, Math.round(Number(rect.x) || 0));
+        const sy = Math.max(0, Math.round(Number(rect.y) || 0));
+        const sw = Math.min(img.naturalWidth - sx, Math.round(Number(rect.width)));
+        const sh = Math.min(img.naturalHeight - sy, Math.round(Number(rect.height)));
+        if (sw <= 0 || sh <= 0) {
+          resolve(rawDataUrl);
+          return;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = sw;
+        canvas.height = sh;
+        const c2d = canvas.getContext('2d');
+        if (!c2d) {
+          resolve(rawDataUrl);
+          return;
+        }
+        c2d.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+        resolve(canvas.toDataURL('image/png'));
+      } catch {
+        resolve(rawDataUrl);
+      }
+    };
+    img.onerror = () => resolve(rawDataUrl);
+    img.src = rawDataUrl;
+  });
 }
 
 /**
- * 调用酒馆原生「更换指定人设头像」（完整保留酒馆原生图片裁切框）
+ * 显式调用酒馆原生 POPUP_TYPE.CROP 图片裁剪框：
+ * 即使宿主开启了 `power_user.never_resize_avatars`（从不调整头像大小），也确保换头像/上传头像先弹出裁剪框；
+ * 兼容不同版本酒馆返回 DataURL / Blob / 确认态 + dlg.cropData 坐标矩形，取消则返回 null（绝不覆盖原头像）。
  */
-export async function triggerNativeAvatarChange(avatarId = '') {
+async function openNativeCropPopup(rawDataUrl) {
+  const ctx = getSTContext();
+  const popupMod = await loadNativePopupModule();
+  const PopupCls = ctx?.Popup || popupMod?.Popup;
+  const POPUP_TYPE = ctx?.POPUP_TYPE || popupMod?.POPUP_TYPE;
+  const callGenericPopup =
+    ctx?.callGenericPopup || popupMod?.callGenericPopup || globalThis.callPopup;
+  const cropType = POPUP_TYPE?.CROP;
+
+  if (typeof PopupCls === 'function' && cropType !== undefined) {
+    const dlg = new PopupCls('请调整头像裁剪范围', cropType, '', { cropImage: rawDataUrl });
+    const res = await dlg.show();
+    if (!res) return null;
+    if (typeof res === 'string' && res.startsWith('data:')) return res;
+    if (res instanceof Blob) return res;
+    const candidate = dlg.cropData || dlg.value;
+    if (typeof candidate === 'string' && candidate.startsWith('data:')) return candidate;
+    if (candidate && typeof candidate === 'object' && Number(candidate.width) > 0) {
+      return await cropDataUrlWithRect(rawDataUrl, candidate);
+    }
+    if (typeof res === 'string' && res.length > 0) return res;
+    return rawDataUrl;
+  }
+  if (typeof callGenericPopup === 'function' && cropType !== undefined) {
+    const res = await callGenericPopup('请调整头像裁剪范围', cropType, '', {
+      cropImage: rawDataUrl,
+    });
+    if (!res) return null;
+    if (typeof res === 'string' && res.length > 0) return res;
+    if (res instanceof Blob) return res;
+    if (res && typeof res === 'object' && Number(res.width) > 0) {
+      return await cropDataUrlWithRect(rawDataUrl, res);
+    }
+    return rawDataUrl;
+  }
+  return undefined;
+}
+
+async function promptNativeInputPopup(titleText, defaultValue = '') {
+  const ctx = getSTContext();
+  const popupMod = await loadNativePopupModule();
+  const PopupCls = ctx?.Popup || popupMod?.Popup;
+  const POPUP_TYPE = ctx?.POPUP_TYPE || popupMod?.POPUP_TYPE;
+  const callGenericPopup =
+    ctx?.callGenericPopup || popupMod?.callGenericPopup || globalThis.callPopup;
+  const inputType = POPUP_TYPE?.INPUT;
+
+  if (typeof PopupCls === 'function' && inputType !== undefined) {
+    const dlg = new PopupCls(titleText, inputType, defaultValue);
+    const res = await dlg.show();
+    return typeof res === 'string' ? res.trim() : null;
+  }
+  if (typeof callGenericPopup === 'function' && inputType !== undefined) {
+    const res = await callGenericPopup(titleText, inputType, defaultValue);
+    return typeof res === 'string' ? res.trim() : null;
+  }
+  return defaultValue;
+}
+
+function getOrCreateCroppedAvatarPicker() {
+  if (typeof document === 'undefined') return null;
+  let picker = document.getElementById('phub-crop-avatar-picker');
+  if (!picker) {
+    picker = document.createElement('input');
+    picker.type = 'file';
+    picker.id = 'phub-crop-avatar-picker';
+    picker.accept = 'image/*';
+    picker.style.display = 'none';
+    document.body.appendChild(picker);
+  }
+  return picker;
+}
+
+function refreshNativeDomAvatarCache(avatarId) {
+  if (typeof document === 'undefined' || !avatarId) return;
+  const ts = Date.now();
+  avatarCacheBustMap.set(avatarId, ts);
+  const enc = encodeURIComponent(avatarId);
+  document
+    .querySelectorAll('#user_avatar_block img, #chat .mes[is_user="true"] .avatar img')
+    .forEach((img) => {
+      const src = img.getAttribute('src') || '';
+      if (src.includes(avatarId) || src.includes(enc)) {
+        const clean = src.replace(/([?&])(phub_t|t)=\d+(&?)/g, (_, p1, _k, p3) =>
+          p3 ? p1 : ''
+        );
+        img.setAttribute('src', `${clean}${clean.includes('?') ? '&' : '?'}t=${ts}`);
+      }
+    });
+}
+
+/**
+ * 调用酒馆原生图片裁剪框上传新头像并创建新人设（不受 never_resize_avatars 跳过裁剪影响）
+ */
+export function triggerNativeAvatarUploadNew() {
+  if (typeof document === 'undefined') return false;
+  const picker = getOrCreateCroppedAvatarPicker();
+  if (!picker || typeof fetch !== 'function' || typeof FormData !== 'function') {
+    const overwriteIn = document.getElementById('avatar_upload_overwrite');
+    if (overwriteIn) overwriteIn.value = '';
+    const uploadTile = document.querySelector('#user_avatar_block .avatar_upload');
+    if (uploadTile) {
+      uploadTile.click();
+      return true;
+    }
+    const fileIn = document.getElementById('avatar_upload_file');
+    if (fileIn) {
+      fileIn.click();
+      return true;
+    }
+    return false;
+  }
+
+  picker.value = '';
+  picker.onchange = async () => {
+    const file = picker.files?.[0];
+    picker.value = '';
+    if (!file) return;
+    try {
+      const rawDataUrl = await readFileAsDataUrl(file);
+      if (!rawDataUrl) return;
+
+      const croppedDataUrl = await openNativeCropPopup(rawDataUrl);
+      if (croppedDataUrl === null) {
+        // 用户在裁剪框点击了取消
+        return;
+      }
+
+      const defaultName = (file.name || 'User').replace(/\.[^.]+$/, '').trim() || 'User';
+      const enteredName = await promptNativeInputPopup('请输入新人设名称', defaultName);
+      if (enteredName === null) return;
+      const finalName = enteredName || defaultName;
+
+      const ctx = getSTContext();
+      const pu = ctx?.powerUserSettings || globalThis.power_user || {};
+      const slug =
+        finalName
+          .replace(/[^a-zA-Z0-9_-]/g, '')
+          .toLowerCase()
+          .slice(0, 16) || 'persona';
+      let newAvatarId = `${Date.now()}_${slug}.png`;
+      while (pu.personas?.[newAvatarId]) {
+        newAvatarId = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${slug}.png`;
+      }
+
+      const uploadBlob =
+        croppedDataUrl instanceof Blob
+          ? croppedDataUrl
+          : typeof croppedDataUrl === 'string' && croppedDataUrl.startsWith('data:')
+            ? dataUrlToBlob(croppedDataUrl, file.type || 'image/png') || file
+            : file;
+      const fileObj =
+        typeof File === 'function'
+          ? new File([uploadBlob], newAvatarId, { type: uploadBlob.type || 'image/png' })
+          : uploadBlob;
+
+      const formData = new FormData();
+      formData.append('avatar', fileObj, newAvatarId);
+      formData.append('overwrite_name', newAvatarId);
+
+      const upResp = await fetch('/api/avatars/upload', {
+        method: 'POST',
+        headers: buildMultipartHeaders(ctx),
+        body: formData,
+      });
+      if (!upResp.ok) {
+        throw new Error(`头像上传失败 (HTTP ${upResp.status})`);
+      }
+
+      const personasMod = await loadNativePersonasModule();
+      if (typeof personasMod?.initPersona === 'function') {
+        await personasMod.initPersona(newAvatarId, finalName, '', '');
+      } else {
+        pu.personas = pu.personas || {};
+        pu.persona_descriptions = pu.persona_descriptions || {};
+        pu.personas[newAvatarId] = finalName;
+        pu.persona_descriptions[newAvatarId] = {
+          description: '',
+          title: '',
+          lorebook: '',
+          position: 0,
+          depth: 4,
+          role: 0,
+        };
+      }
+      if (typeof personasMod?.getUserAvatars === 'function') {
+        await personasMod.getUserAvatars(true, newAvatarId);
+      }
+      await selectNativePersona(newAvatarId);
+      refreshNativeDomAvatarCache(newAvatarId);
+      ctx?.saveSettingsDebounced?.();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent(PHUB_STATE_CHANGED_EVENT, {
+            detail: { reason: 'avatar-uploaded-new', avatarId: newAvatarId },
+          })
+        );
+      }
+      notify('success', `已裁剪上传并创建人设「${finalName}」`);
+    } catch (err) {
+      notify('error', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  picker.click();
+  return true;
+}
+
+/**
+ * 更换指定人设头像：同步拉起文件选择，选图后强制先弹出酒馆原生 POPUP_TYPE.CROP 裁剪框，
+ * 确认裁剪后才覆盖上传并即时刷新所有缩略图缓存（不受 never_resize_avatars 跳过裁剪影响）。
+ */
+export function triggerNativeAvatarChange(avatarId = '') {
   if (typeof document === 'undefined') return false;
   const snap = getNativePersonasSnapshot();
   const target = avatarId || snap.activeAvatar;
-  if (target && snap.activeAvatar !== target) {
-    await selectNativePersona(target);
-    await new Promise((r) => setTimeout(r, 60));
+  if (!target) return false;
+
+  const picker = getOrCreateCroppedAvatarPicker();
+  if (!picker || typeof fetch !== 'function' || typeof FormData !== 'function') {
+    const overwriteIn = document.getElementById('avatar_upload_overwrite');
+    const fileIn = document.getElementById('avatar_upload_file');
+    if (overwriteIn && fileIn) {
+      overwriteIn.value = target;
+      fileIn.click();
+      return true;
+    }
+    return false;
   }
-  const btn = document.getElementById('persona_set_image_button');
-  if (btn) {
-    btn.click();
-    return true;
-  }
-  const overwriteIn = document.getElementById('avatar_upload_overwrite');
-  const fileIn = document.getElementById('avatar_upload_file');
-  if (overwriteIn && fileIn && target) {
-    overwriteIn.value = target;
-    fileIn.click();
-    return true;
-  }
-  return false;
+
+  picker.value = '';
+  picker.onchange = async () => {
+    const file = picker.files?.[0];
+    picker.value = '';
+    if (!file) return;
+    try {
+      const rawDataUrl = await readFileAsDataUrl(file);
+      if (!rawDataUrl) return;
+
+      const croppedDataUrl = await openNativeCropPopup(rawDataUrl);
+      if (croppedDataUrl === null) {
+        // 用户取消了裁剪，保持原头像不动
+        return;
+      }
+
+      const ctx = getSTContext();
+      const uploadBlob =
+        croppedDataUrl instanceof Blob
+          ? croppedDataUrl
+          : typeof croppedDataUrl === 'string' && croppedDataUrl.startsWith('data:')
+            ? dataUrlToBlob(croppedDataUrl, file.type || 'image/png') || file
+            : file;
+      const fileObj =
+        typeof File === 'function'
+          ? new File([uploadBlob], target, { type: uploadBlob.type || 'image/png' })
+          : uploadBlob;
+
+      const formData = new FormData();
+      formData.append('avatar', fileObj, target);
+      formData.append('overwrite_name', target);
+
+      const upResp = await fetch('/api/avatars/upload', {
+        method: 'POST',
+        headers: buildMultipartHeaders(ctx),
+        body: formData,
+      });
+      if (!upResp.ok) {
+        throw new Error(`更换头像失败 (HTTP ${upResp.status})`);
+      }
+
+      const personasMod = await loadNativePersonasModule();
+      const activeNow = getNativePersonasSnapshot().activeAvatar || target;
+      if (typeof personasMod?.getUserAvatars === 'function') {
+        await personasMod.getUserAvatars(true, activeNow);
+      }
+      if (activeNow === target && typeof personasMod?.setUserAvatar === 'function') {
+        await personasMod.setUserAvatar(target);
+      }
+
+      refreshNativeDomAvatarCache(target);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent(PHUB_STATE_CHANGED_EVENT, {
+            detail: { reason: 'avatar-changed', avatarId: target },
+          })
+        );
+      }
+      notify('success', '头像已裁剪并更新');
+    } catch (err) {
+      notify('error', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  picker.click();
+  return true;
 }
 
 /**

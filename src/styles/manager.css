@@ -1069,37 +1069,32 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   display: block;
 }
 
-/* 头像右上角低调微透绑定角色数小角标（仅绑定数 > 0 时渲染，不突兀不遮脸） */
+/* 头像右上角低调微透绑定角色数小角标（纯数字，仅绑定数 > 0 时渲染） */
 .phub-a-bind-corner {
   position: absolute;
   top: 4px;
   right: 4px;
   z-index: 2;
+  min-width: 15px;
   height: 15px;
-  padding: 0 4.5px;
+  padding: 0 4px;
   border-radius: 4px;
-  background: rgba(24, 20, 20, 0.36);
+  background: rgba(24, 20, 20, 0.38);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 9.5px;
-  font-weight: 500;
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 10px;
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: 0.01em;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
   pointer-events: none;
 }
 
-.phub-a-bind-corner svg {
-  opacity: 0.85;
-  flex-shrink: 0;
-}
-
 .phub-a-bind-corner.is-current-char {
-  background: rgba(24, 20, 20, 0.46);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.34);
+  background: rgba(24, 20, 20, 0.48);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.36);
 }
 
 .phub-a-tile-name {
