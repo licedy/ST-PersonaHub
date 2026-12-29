@@ -990,6 +990,192 @@
       font-size: 11.5px;
       color: var(--stage-muted);
     }
+
+    /* AI 润色 & 设置渠道预览样式（1:1 还原 B-3 细线虚线信笺风） */
+    .bg-run-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: var(--phub-card-tint);
+      color: var(--phub-accent-ink);
+      border: 1px dashed var(--phub-line-dashed);
+    }
+
+    .wv-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--phub-border-soft);
+    }
+
+    .wv-card {
+      background: var(--phub-card-tint);
+      border: 1px solid var(--phub-border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .wv-ctx-btn {
+      width: 100%;
+      padding: 8px 10px;
+      border: 0;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .wv-ctx-summary {
+      flex: 1;
+      min-width: 0;
+      font-size: 11px;
+      color: var(--phub-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .wv-dash {
+      border-top: 1px dashed var(--phub-line-dashed);
+    }
+
+    .wv-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .wv-sec-t {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--phub-text);
+    }
+
+    .wv-sub {
+      font-size: 10.5px;
+      color: var(--phub-subtle);
+    }
+
+    .wv-ta {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--phub-border-soft);
+      background: var(--phub-editor-tint);
+      color: var(--phub-text);
+      font-size: 12px;
+      line-height: 1.55;
+      resize: vertical;
+      outline: none;
+    }
+
+    .wv-btn {
+      width: 100%;
+      min-height: 34px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--phub-border);
+      background: var(--phub-editor-tint);
+      color: var(--phub-text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .wv-btn.is-primary {
+      background: var(--phub-accent-bg);
+      border-color: var(--phub-accent);
+      color: var(--phub-accent-ink);
+      font-weight: 600;
+    }
+
+    .wv-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .wv-sync-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wv-sel {
+      flex: 1;
+      min-width: 0;
+      height: 30px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--phub-border);
+      background: var(--phub-editor-tint);
+      color: var(--phub-text);
+      font-size: 11.5px;
+    }
+
+    .ch-card {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 8px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--phub-border-soft);
+      background: var(--phub-editor-tint);
+      cursor: pointer;
+      min-width: 0;
+    }
+
+    .ch-card.is-sel {
+      border-color: var(--phub-accent);
+      background: var(--phub-accent-bg);
+    }
+
+    .ch-meta {
+      padding-left: 19px;
+      padding-top: 4px;
+      border-top: 1px dashed var(--phub-line-dashed);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .ch-model {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--phub-accent-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ch-url {
+      font-size: 10.5px;
+      color: var(--phub-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   </style>
 </head>
 <body>
@@ -1001,14 +1187,14 @@
       <a href="#install-guide">酒馆原生加载</a>
       <a href="#compat-note">共享渠道协议</a>
     </nav>
-    <a href="#release-highlights" class="primary-ver-link">当前版本 <span id="plugin-version">v0.1.13</span></a>
+    <a href="#release-highlights" class="primary-ver-link">当前版本 <span id="plugin-version">v0.1.14</span></a>
   </header>
 
   <main class="page-shell" id="preview-stage">
     <section class="workspace-toolbar" aria-label="美化配色预览切换">
       <div>
-        <h1 class="toolbar-intro-title">细线虚线信笺风 · 同源 25% / 15% 微透美化自适应实装台</h1>
-        <p class="toolbar-intro-sub">可直接点击左屏「✎ 人设名」原地改名、点击名字下方「备注」原地直填、点击「标签」展开虚线抽屉，或点击右屏人设卡实时联动。</p>
+        <h1 class="toolbar-intro-title">细线虚线信笺风 · 手机端 AI 润色与设置页实装预览</h1>
+        <p class="toolbar-intro-sub">点击下方两块手机视窗顶部页签（当前 / 人设库 / AI 润色 / 设置）可自由切换并体验全部交互。</p>
       </div>
       <div class="beauty-seg" role="group" aria-label="模拟宿主酒馆美化配色">
         <button type="button" class="beauty-seg-btn is-on" data-beauty-btn="taupe-light">暖棕米白美化（跟随原美化同色微透）</button>
@@ -1020,16 +1206,16 @@
     <section class="screens-grid">
       <div class="screen-card">
         <div class="screen-caption">
-          <strong>手机端 ·「当前」主控台（1:1 实装交互）</strong>
-          <span>名片 26% 浓度 · 下方输入框同色 16% 浓度</span>
+          <strong id="cap-left-title">手机端 ·「AI 润色」信笺风重构</strong>
+          <span id="cap-left-sub">单行模式栏 · 折叠参考源 · 双格不溢出</span>
         </div>
         <div class="phub-viewport" id="viewport-current"></div>
       </div>
 
       <div class="screen-card">
         <div class="screen-caption">
-          <strong>手机端 ·「人设库」全高无截断视图</strong>
-          <span>支持 头像 3 列网格 ⇄ 列表 一键切换</span>
+          <strong id="cap-right-title">手机端 ·「设置」共享渠道卡片</strong>
+          <span id="cap-right-sub">双行分区零重叠 · 顶栏运行状态单行不折</span>
         </div>
         <div class="phub-viewport" id="viewport-roster"></div>
       </div>
@@ -1037,16 +1223,16 @@
 
     <section class="release-notes" id="release-highlights">
       <article class="note-block">
-        <h3>01. 细线虚线信笺框与主次视觉锚点</h3>
-        <p>放大 78px 无遮挡高清头像（右下角微型相机标）与 20px 人设主名；次级操作全面退去厚重按钮外框，以微虚线与短竖杠（丨）清爽定界。</p>
+        <h3>01. AI 润色页手机端信笺风重构</h3>
+        <p>顶部收敛为单行「从零生成 丨 润色扩写 · 模板 丨 草稿」；参考源默认收起为单行摘要卡，输入卡与结果卡采用同源 25%/15% 微透底色与虚线分隔，新增全视口「放大编辑」。</p>
       </article>
       <article class="note-block" id="install-guide">
-        <h3>02. 小铅笔原地改名与备注直填</h3>
-        <p>名字前置精致小铅笔，点击即刻原地改名；点击名字下方备注行直接填写保存；下方虚线操作栏专门留给「同步 丨 标签 丨 复制 丨 润色 ⋯ 删除」。</p>
+        <h3>02. 顶栏状态单行锁定与零溢出</h3>
+        <p>修复 AI 运行时顶栏状态标签竖排折成 6 行撑爆顶栏的问题，收敛为紧凑单行微标；底部操作按钮与世界书下拉框彻底防横向溢出。</p>
       </article>
       <article class="note-block" id="compat-note">
-        <h3>03. 严格跟随原美化与同源双阶微透</h3>
-        <p>彻底移除硬编码粉色兜底，100% 跟随当前酒馆美化色相；顶部名片框（约 25%）与展开前编辑框（同源颜色约 15%）柔和呼应，取不到美化表面色时自动回退百搭微透白。</p>
+        <h3>03. 设置页共享渠道卡片双行防重叠</h3>
+        <p>柏宝箱/柏宝书共享渠道卡片拆分为「渠道名 + 测速 丨 编辑」与虚线下方的模型/地址省略行，长模型名与 URL 绝不再与按钮重叠。</p>
       </article>
     </section>
 
@@ -1159,15 +1345,28 @@
     const CAM_ICON = `<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 5.2h2l1-1.5h5l1 1.5h2a1.3 1.3 0 0 1 1.3 1.3v5.5a1.3 1.3 0 0 1-1.3 1.3h-11a1.3 1.3 0 0 1-1.3-1.3V6.5a1.3 1.3 0 0 1 1.3-1.3Z"/><circle cx="8" cy="9" r="2.2"/></svg>`;
     const PENCIL_ICON = `<svg viewBox="0 0 16 16" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.4 2.6a1.5 1.5 0 0 1 2.1 2.1L5.3 12.9 2.2 13.8l.9-3.1L11.4 2.6Z"/><path d="M9.9 4.1l2 2"/></svg>`;
 
+    const SHARED_CHANNELS_DEMO = [
+      { id: 'c1', name: '卡莉嘉', model: 'gemini-3.8-flash-low-原生1M支持工具', url: 'https://odyfree.spinsnow.fun/v1', stream: true, effort: '' },
+      { id: 'c2', name: '幻想乡', model: 'deepseek-v4-flash', url: 'https://gensoukyou.xyz/v1', stream: true, effort: '' },
+      { id: 'c3', name: '马吉克', model: 'deepseek-v4.1-flash-1214', url: 'https://magicv4.cc.cd/v1', stream: true, effort: 'low' },
+      { id: 'c4', name: 'passion', model: 'deepseek-v4.1-flash-1017', url: 'https://api.passionai.xyz/v1', stream: true, effort: 'max' }
+    ];
+
     const state = {
-      beauty: 'taupe-light',
+      beauty: 'cocoa-dark',
+      leftView: 'weaver', // 'current' | 'roster' | 'weaver' | 'settings'
+      rightView: 'settings',
       selectedId: 'xilu',
       verTab: 'base',
       editingField: null, // 'name' | 'note'
       tagDrawerOpen: false,
       rosterLayout: 'avatar', // 'avatar' | 'list'
       rosterFilter: 'all', // 'all' | 'same' | 'bound'
-      searchQuery: ''
+      searchQuery: '',
+      weaverMode: 'refine',
+      weaverCtxOpen: false,
+      weaverRunning: false,
+      selectedChId: 'c3'
     };
 
     function esc(str) {
@@ -1207,12 +1406,13 @@
       return ROSTER_DATA.find((x) => x.id === state.selectedId) || ROSTER_DATA[0];
     }
 
-    function renderPanelChrome(activeTabName, p) {
+    function renderPanelChrome(slot, activeTabName, p, showRunningBadge = false) {
       return `
         <div class="phub-head">
           <div class="phub-head-left">
             <span class="phub-head-title">用户设定</span>
-            <span class="phub-head-cur">${esc(p.name)}${state.verTab === 'var' ? ' · 宁缺专属' : ''}</span>
+            <span class="phub-head-cur">${esc(p.name)}</span>
+            ${showRunningBadge ? `<span class="bg-run-tag">◌ 润色中</span>` : ''}
           </div>
           <div class="phub-head-acts">
             <button type="button" class="phub-quiet-btn" title="导出备份">↓</button>
@@ -1225,22 +1425,22 @@
           </div>
         </div>
         <div class="phub-tabs">
-          <button type="button" class="phub-tab ${activeTabName === 'current' ? 'is-active' : ''}">${activeTabName === 'current' ? '当前' : '当前'}</button>
-          <button type="button" class="phub-tab ${activeTabName === 'roster' ? 'is-active' : ''}">人设库</button>
-          <button type="button" class="phub-tab">AI 润色</button>
-          <button type="button" class="phub-tab">微调</button>
-          <button type="button" class="phub-tab">设置</button>
+          <button type="button" class="phub-tab ${activeTabName === 'current' ? 'is-active' : ''}" data-slot="${slot}" data-view="current">当前</button>
+          <button type="button" class="phub-tab ${activeTabName === 'roster' ? 'is-active' : ''}" data-slot="${slot}" data-view="roster">人设库</button>
+          <button type="button" class="phub-tab ${activeTabName === 'weaver' ? 'is-active' : ''}" data-slot="${slot}" data-view="weaver">${showRunningBadge ? '◌ ' : ''}AI 润色</button>
+          <button type="button" class="phub-tab" disabled style="opacity:.55;cursor:default;">微调</button>
+          <button type="button" class="phub-tab ${activeTabName === 'settings' ? 'is-active' : ''}" data-slot="${slot}" data-view="settings">设置</button>
         </div>
       `;
     }
 
-    function renderCurrentViewport() {
+    function renderCurrentViewport(slot) {
       const p = getActivePersona();
       const hasNote = Boolean(p.note.trim());
       const tagCount = p.tags.length;
 
       return `
-        ${renderPanelChrome('current', p)}
+        ${renderPanelChrome(slot, 'current', p)}
         <div class="phub-body">
           <section class="st-card">
             <div class="st-card-head">
@@ -1332,7 +1532,7 @@
       `;
     }
 
-    function renderRosterViewport() {
+    function renderRosterViewport(slot) {
       const activeP = getActivePersona();
       const activeKey = activeP.name.trim().toLowerCase();
       const sameCount = ROSTER_DATA.filter((it) => it.name.trim().toLowerCase() === activeKey).length;
@@ -1352,7 +1552,7 @@
       });
 
       return `
-        ${renderPanelChrome('roster', activeP)}
+        ${renderPanelChrome(slot, 'roster', activeP)}
         <div class="phub-body">
           <input type="search" class="roster-search" id="roster-search-in" value="${esc(state.searchQuery)}" placeholder="搜索名称、备注、标签..." aria-label="搜索人设" />
 
@@ -1423,6 +1623,129 @@
       `;
     }
 
+    function renderWeaverViewport(slot) {
+      const p = getActivePersona();
+      return `
+        ${renderPanelChrome(slot, 'weaver', p, state.weaverRunning)}
+        <div class="phub-body">
+          <div class="wv-topbar">
+            <div class="roster-bar-group">
+              <button type="button" class="st-ver-tab ${state.weaverMode === 'generate' ? 'is-active' : ''}" data-wv-mode="generate">从零生成</button>
+              <span class="vtick"></span>
+              <button type="button" class="st-ver-tab ${state.weaverMode === 'refine' ? 'is-active' : ''}" data-wv-mode="refine">润色扩写</button>
+            </div>
+            <div class="roster-bar-group">
+              <button type="button" class="st-act-btn">模板</button>
+              <span class="vtick"></span>
+              <button type="button" class="st-act-btn">草稿 <span class="num">(3)</span></button>
+            </div>
+          </div>
+
+          <section class="wv-card" style="padding:0;gap:0;overflow:hidden;">
+            <button type="button" class="wv-ctx-btn" data-toggle-wvctx="1">
+              <span class="wv-sec-t">参考源</span>
+              <span class="wv-ctx-summary">角色:宁缺 · 开场#1 · 世界书:1本</span>
+              <span class="wv-sub">${state.weaverCtxOpen ? '收起 ▴' : '配置 ▾'}</span>
+            </button>
+            ${
+              state.weaverCtxOpen
+                ? `<div style="border-top:1px dashed var(--phub-line-dashed);padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:12px;">
+                    <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" checked /> 角色卡设定 <span class="wv-sub">· 宁缺</span></label>
+                    <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" checked /> 角色开场白</label>
+                    <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" checked /> 世界书背景 <span class="wv-sub">· 12/18 条</span></label>
+                  </div>`
+                : ''
+            }
+          </section>
+
+          <section class="wv-card">
+            ${
+              state.weaverMode === 'refine'
+                ? `<div class="wv-head-row">
+                    <span class="wv-sec-t">待润色底稿</span>
+                    <button type="button" class="st-act-btn">读取当前人设</button>
+                  </div>
+                  <textarea class="wv-ta" rows="2">${esc(p.yaml)}</textarea>
+                  <div class="wv-dash"></div>`
+                : ''
+            }
+            <div class="wv-head-row">
+              <span class="wv-sec-t">${state.weaverMode === 'generate' ? '人设灵感 / 要求' : '润色 / 扩写要求'}</span>
+              <span class="wv-sub">${state.weaverMode === 'generate' ? '未提字段默认补全' : '留空即按模板扩写'}</span>
+            </div>
+            <textarea class="wv-ta" rows="2" placeholder="可留空直接按模板丰满扩写；或填写适配方向..."></textarea>
+            <div class="wv-dash"></div>
+            <button type="button" class="wv-btn is-primary" data-toggle-wvrun="1">${state.weaverRunning ? '停止生成（演示切换）' : state.weaverMode === 'generate' ? '开始生成人设' : '开始润色扩写'}</button>
+          </section>
+
+          <section class="wv-card">
+            <div class="wv-head-row">
+              <span class="wv-sec-t">结果正文 <span class="wv-sub num">· ${p.yaml.length} 字</span></span>
+              <div class="roster-bar-group">
+                <button type="button" class="st-act-btn">存草稿</button>
+                <span class="vtick"></span>
+                <button type="button" class="st-act-btn" style="color:var(--phub-accent-ink);font-weight:600;">放大编辑</button>
+              </div>
+            </div>
+            <textarea class="wv-ta" rows="4" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">${esc(p.yaml)}</textarea>
+            <div class="wv-dash"></div>
+            <div class="wv-grid-2">
+              <button type="button" class="wv-btn is-primary">存为「宁缺」专属版</button>
+              <button type="button" class="wv-btn">覆盖通用原版</button>
+            </div>
+            <div class="wv-sync-row">
+              <select class="wv-sel"><option>世家古风 · 角色绑定世界书</option></select>
+              <button type="button" class="wv-btn" style="width:auto;min-height:30px;padding:4px 9px;flex-shrink:0;">同步世界书</button>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderSettingsViewport(slot) {
+      const p = getActivePersona();
+      return `
+        ${renderPanelChrome(slot, 'settings', p, true)}
+        <div class="phub-body">
+          <section class="wv-card">
+            <div class="wv-head-row">
+              <span class="wv-sec-t">柏宝箱 / 柏宝书共享渠道 <span class="wv-sub">· baibai_api_channels</span></span>
+              <button type="button" class="st-act-btn" style="color:var(--phub-accent-ink);font-weight:600;">+ 新增渠道</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:7px;">
+              ${SHARED_CHANNELS_DEMO.map(
+                (ch) => `
+                <div class="ch-card ${state.selectedChId === ch.id ? 'is-sel' : ''}" data-pick-ch="${ch.id}">
+                  <div class="wv-head-row">
+                    <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;">
+                      <input type="radio" ${state.selectedChId === ch.id ? 'checked' : ''} readonly style="margin:0;accent-color:var(--phub-accent);" />
+                      <span style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(ch.name)}</span>
+                    </div>
+                    <div class="roster-bar-group">
+                      <button type="button" class="st-act-btn">测速</button>
+                      <span class="vtick"></span>
+                      <button type="button" class="st-act-btn">编辑</button>
+                    </div>
+                  </div>
+                  <div class="ch-meta">
+                    <div class="ch-model">${esc(ch.model)}</div>
+                    <div class="ch-url">${esc(ch.url)} · 流式开启${ch.effort ? ` · 思考:${esc(ch.effort)}` : ''}</div>
+                  </div>
+                </div>`
+              ).join('')}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderSlot(slot, view) {
+      if (view === 'current') return renderCurrentViewport(slot);
+      if (view === 'roster') return renderRosterViewport(slot);
+      if (view === 'settings') return renderSettingsViewport(slot);
+      return renderWeaverViewport(slot);
+    }
+
     function commitInlineField(inputEl) {
       if (!inputEl) return;
       const p = getActivePersona();
@@ -1445,8 +1768,8 @@
 
       const curBox = document.getElementById('viewport-current');
       const rosBox = document.getElementById('viewport-roster');
-      curBox.innerHTML = renderCurrentViewport();
-      rosBox.innerHTML = renderRosterViewport();
+      curBox.innerHTML = renderSlot('left', state.leftView);
+      rosBox.innerHTML = renderSlot('right', state.rightView);
 
       const liveIn = document.getElementById('live-inline-input');
       if (liveIn) {
@@ -1557,6 +1880,37 @@
       if (pickCard) {
         state.selectedId = pickCard.getAttribute('data-pick-persona');
         state.editingField = null;
+        renderAll();
+        return;
+      }
+      const tabBtn = e.target.closest('[data-slot][data-view]');
+      if (tabBtn) {
+        const slot = tabBtn.getAttribute('data-slot');
+        const view = tabBtn.getAttribute('data-view');
+        if (slot === 'left') state.leftView = view;
+        else state.rightView = view;
+        renderAll();
+        return;
+      }
+      const wvModeBtn = e.target.closest('[data-wv-mode]');
+      if (wvModeBtn) {
+        state.weaverMode = wvModeBtn.getAttribute('data-wv-mode');
+        renderAll();
+        return;
+      }
+      if (e.target.closest('[data-toggle-wvctx]')) {
+        state.weaverCtxOpen = !state.weaverCtxOpen;
+        renderAll();
+        return;
+      }
+      if (e.target.closest('[data-toggle-wvrun]')) {
+        state.weaverRunning = !state.weaverRunning;
+        renderAll();
+        return;
+      }
+      const chCard = e.target.closest('[data-pick-ch]');
+      if (chCard) {
+        state.selectedChId = chCard.getAttribute('data-pick-ch');
         renderAll();
       }
     });

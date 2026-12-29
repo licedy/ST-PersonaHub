@@ -206,23 +206,36 @@
 /* 渠道模式单选卡片 */
 .phub-radio-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 7px;
+  min-width: 0;
 }
 
 .phub-radio-card {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
-  padding: 11px 12px;
-  border: 1px solid var(--phub-border);
-  border-radius: 8px;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--phub-border-soft);
+  border-radius: 7px;
   cursor: pointer;
-  background: var(--phub-surface);
+  background: var(--phub-editor-tint);
   color: var(--phub-text);
+  min-width: 0;
+  box-sizing: border-box;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.phub-radio-card input[type="radio"] {
+  width: 14px;
+  height: 14px;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+  accent-color: var(--phub-accent);
 }
 
 .phub-radio-card:hover {
+  border-color: var(--phub-border);
   background: var(--phub-surface-hover);
 }
 
@@ -651,10 +664,18 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 
 .phub-inline-title-wrap {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 7px;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
   min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+#phub-header-bg-status {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .phub-inline-title {
@@ -662,6 +683,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   font-weight: 700;
   color: var(--phub-text);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .phub-inline-active-sub {
@@ -670,6 +692,8 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+  flex: 0 1 auto;
   max-width: 340px;
 }
 
@@ -1803,8 +1827,8 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
     flex: 1;
     min-width: 0;
     flex-wrap: nowrap;
-    align-items: baseline;
-    gap: 6px;
+    align-items: center;
+    gap: 5px;
   }
 
   .phub-inline-title {
@@ -1813,7 +1837,12 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 
   .phub-inline-active-sub {
     max-width: 100%;
+    flex: 1 1 auto;
     font-size: 11px;
+  }
+
+  .phub-radio-cards {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .phub-inline-actions {

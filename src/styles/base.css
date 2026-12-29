@@ -395,11 +395,12 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  flex: 1;
+  flex: 1 1 160px;
+  min-width: 0;
 }
 
 .phub-field label {
-  font-size: 0.82rem;
+  font-size: 12px;
   font-weight: 600;
   color: var(--phub-muted);
 }
@@ -407,19 +408,27 @@
 .phub-field-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   align-items: flex-end;
+  min-width: 0;
 }
 
 .phub-form-grid {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
+  min-width: 0;
 }
 
 .phub-input-group {
   display: flex;
   gap: 6px;
+  min-width: 0;
+}
+
+.phub-input-group .phub-input {
+  flex: 1;
+  min-width: 0;
 }
 
 .phub-checkbox-inline,

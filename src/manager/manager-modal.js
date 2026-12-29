@@ -122,8 +122,8 @@ const hubSession = {
   diffBlocks: null,
   diffLabel: '',
   showDrafts: false,
-  // Weaver Story & Context Reference Drawer
-  ctxPanelOpen: true,
+  // Weaver Story & Context Reference Drawer (默认收起，避免手机首屏被参考源选项占满)
+  ctxPanelOpen: false,
   previewCharInfo: false,
   previewGreeting: false,
   boundWorldBooks: [], // [{ name, source }]
@@ -594,14 +594,14 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
     if (state.weaverLoading) {
       const label =
         state.weaverTaskKind === 'followup'
-          ? '正在追加调整...'
+          ? '调整中'
           : state.weaverTaskKind === 'refine'
-            ? '正在润色扩写...'
-            : '正在生成人设...';
-      return `<span class="phub-bg-task-pill"><span class="fa-solid fa-spinner fa-spin"></span> ${escapeHtml(label)}</span>`;
+            ? '润色中'
+            : '生成中';
+      return `<span class="phub-bg-task-pill"><span class="fa-solid fa-spinner fa-spin"></span><span>${escapeHtml(label)}</span></span>`;
     }
     if (isTweakerAiRunning()) {
-      return `<span class="phub-bg-task-pill"><span class="fa-solid fa-spinner fa-spin"></span> 正在生成微调补丁...</span>`;
+      return `<span class="phub-bg-task-pill"><span class="fa-solid fa-spinner fa-spin"></span><span>补丁中</span></span>`;
     }
     return '';
   }
@@ -840,7 +840,79 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
   }
   window.addEventListener(PHUB_STATE_CHANGED_EVENT, handleExternalStateChange);
 
-  // ==================== Tab 2: AI 生成与润色 ====================
+  // ==================== Tab 2: AI 生成与润色（B-3 细线虚线信笺风 · 手机端零拥挤重构） ====================
+  function openWeaverResultZoomModal(bodyEl) {
+    if (typeof document === 'undefined') return;
+    const curSettings = getSettings();
+    const overlay = document.createElement('div');
+    overlay.className = 'phub-modal-overlay phub-desc-zoom-overlay';
+    overlay.dataset.theme = curSettings.ui.theme || 'st';
+    applyAdaptiveThemeVars(overlay, {
+      ...curSettings.ui,
+      modalOpacity: Math.max(98, Number(curSettings.ui.modalOpacity ?? 96)),
+    });
+
+    const initialText = state.weaverOutput || '';
+    overlay.innerHTML = `
+      <div class="phub-modal-dialog phub-desc-zoom-dialog" role="dialog" aria-modal="true">
+        <header class="phub-modal-header phub-desc-zoom-head">
+          <div class="phub-desc-zoom-id">
+            <div class="phub-desc-zoom-titles">
+              <div class="phub-desc-zoom-name">AI 人设结果</div>
+              <div class="phub-desc-zoom-sub">实时编辑 · 自动同步</div>
+            </div>
+          </div>
+          <div class="phub-desc-zoom-actions">
+            <span class="phub-muted phub-num" id="phub-wv-zoom-count">${initialText.length} 字</span>
+            <button type="button" class="phub-btn phub-btn-primary phub-btn-xs" data-zoom-close="1">完成</button>
+          </div>
+        </header>
+        <div class="phub-desc-zoom-body">
+          <textarea class="phub-textarea phub-output-area phub-desc-zoom-ta" id="phub-wv-zoom-ta" placeholder="在此精细修改 AI 生成或润色后的人设正文...">${escapeHtml(initialText)}</textarea>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    const zoomTa = overlay.querySelector('#phub-wv-zoom-ta');
+    const zoomCnt = overlay.querySelector('#phub-wv-zoom-count');
+
+    const syncFromZoom = (val) => {
+      state.weaverOutput = val;
+      curSettings.weaver.lastOutput = val;
+      if (zoomCnt) zoomCnt.textContent = `${val.length} 字`;
+      const mainTa = bodyEl.querySelector('#phub-weaver-output');
+      if (mainTa && mainTa.value !== val) mainTa.value = val;
+      const mainCnt = bodyEl.querySelector('#phub-weaver-charcount');
+      if (mainCnt) mainCnt.textContent = ` · ${val.length} 字`;
+    };
+
+    zoomTa?.addEventListener('input', (e) => {
+      syncFromZoom(e.target.value);
+    });
+
+    const closeZoom = () => {
+      if (zoomTa) syncFromZoom(zoomTa.value);
+      saveSettings('weaver-zoom-edit');
+      document.removeEventListener('keydown', onKeyDown);
+      overlay.remove();
+    };
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') closeZoom();
+    };
+    document.addEventListener('keydown', onKeyDown);
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) e.stopPropagation();
+    });
+    overlay.querySelector('[data-zoom-close="1"]')?.addEventListener('click', closeZoom);
+
+    setTimeout(() => {
+      zoomTa?.focus();
+    }, 30);
+  }
+
   function renderContextReferencesPanel(curSettings, charName) {
     const w = curSettings.weaver;
     const { list: greetings, activeSwipeIndex } = getCharacterGreetingsList();
@@ -856,16 +928,16 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
       (b) => !refBooks.some((rb) => rb.name === b)
     );
 
-    const activeTags = [];
-    if (w.includeCharContext && charName) activeTags.push(`角色卡:${charName}`);
+    const activeSummaryParts = [];
+    if (w.includeCharContext && charName) activeSummaryParts.push(`角色:${charName}`);
     if (w.useGreeting && selectedGreetingObj) {
-      activeTags.push(`开场白#${selectedGreetingObj.index + 1}`);
+      activeSummaryParts.push(`开场#${selectedGreetingObj.index + 1}`);
     }
     if (w.useWorldInfo && refBooks.length > 0) {
-      activeTags.push(`世界书:${refBooks.length}本`);
+      activeSummaryParts.push(`世界书:${refBooks.length}本`);
     }
     if (w.useChatHistory) {
-      activeTags.push(`最近聊天:${w.chatHistoryLimit}条`);
+      activeSummaryParts.push(`聊天:${w.chatHistoryLimit}条`);
     }
 
     const charPreviewHtml =
@@ -879,10 +951,10 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
         : '';
 
     const wiBooksHtml = w.useWorldInfo
-      ? `<div class="phub-wi-books-wrap">
+      ? `<div class="phub-wv-wi-list">
           ${
             refBooks.length === 0
-              ? `<div class="phub-muted" style="font-size:0.8rem;">当前角色/聊天尚未自动绑定世界书，可从下方下拉列表手动添加参考世界书。</div>`
+              ? `<div class="phub-wv-hint">当前未自动绑定世界书，可从下方手动添加参考。</div>`
               : refBooks
                   .map((book) => {
                     const entries = state.wiEntriesCache[book.name];
@@ -897,29 +969,31 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
                     const entriesGridHtml =
                       expanded && Array.isArray(entries)
                         ? entries.length === 0
-                          ? `<div class="phub-muted" style="margin-top:6px;font-size:0.79rem;">该世界书内暂无有效文本条目。</div>`
+                          ? `<div class="phub-wv-hint" style="margin-top:4px;">该世界书内暂无有效文本条目。</div>`
                           : `<div class="phub-wi-entries-grid">${entries
                               .map(
                                 (entry) =>
-                                  `<label class="phub-wi-entry-label" title="${escapeHtml(entry.content.slice(0, 220))}"><input type="checkbox" data-action="toggle-wi-entry" data-book="${escapeHtml(book.name)}" data-uid="${escapeHtml(entry.uid)}" ${selectedSet.has(entry.uid) ? 'checked' : ''} /><span class="phub-wi-entry-title">${escapeHtml(entry.title)}${entry.constant ? ' [常驻]' : ''}${!entry.enabled ? ' (未启用)' : ''}</span></label>`
+                                  `<label class="phub-wi-entry-label" title="${escapeHtml(entry.content.slice(0, 220))}"><input type="checkbox" data-action="toggle-wi-entry" data-book="${escapeHtml(book.name)}" data-uid="${escapeHtml(entry.uid)}" ${selectedSet.has(entry.uid) ? 'checked' : ''} /><span class="phub-wi-entry-title">${escapeHtml(entry.title)}${entry.constant ? ' · 常驻' : ''}${!entry.enabled ? ' · 未启' : ''}</span></label>`
                               )
                               .join('')}</div>`
                         : '';
 
-                    return `<div class="phub-wi-book-card">
-                      <div class="phub-wi-book-head">
-                        <div class="phub-ctx-controls">
-                          <strong>${escapeHtml(book.name)}</strong>
-                          <span class="phub-mini-badge">${escapeHtml(book.source)}</span>
-                          <span class="phub-muted">${isLoading ? '读取条目中...' : `已选 ${selectedSet.size}/${totalCnt} 条`}</span>
+                    return `<div class="phub-wv-wi-item">
+                      <div class="phub-wv-wi-top">
+                        <div class="phub-wv-wi-name-wrap">
+                          <span class="phub-wv-wi-name">${escapeHtml(book.name)}</span>
+                          <span class="phub-wv-wi-meta phub-num">${escapeHtml(book.source)} · ${isLoading ? '读取中…' : `${selectedSet.size}/${totalCnt} 条`}</span>
                         </div>
-                        <div class="phub-ctx-controls">
-                          <button type="button" class="phub-btn phub-btn-xs" data-action="toggle-wi-book-expand" data-book="${escapeHtml(book.name)}">${expanded ? '收起条目' : '展开勾选条目'}</button>
-                          <button type="button" class="phub-btn phub-btn-xs" data-action="wi-select-preset" data-book="${escapeHtml(book.name)}" data-preset="enabled" title="仅勾选世界书中已启用的条目">仅启用项</button>
-                          <button type="button" class="phub-btn phub-btn-xs" data-action="wi-select-preset" data-book="${escapeHtml(book.name)}" data-preset="all">全选</button>
-                          <button type="button" class="phub-btn phub-btn-xs" data-action="wi-select-preset" data-book="${escapeHtml(book.name)}" data-preset="none">全不选</button>
-                          ${book.isExtra ? `<button type="button" class="phub-icon-btn phub-danger-hover" title="移除此参考世界书" data-action="remove-extra-wibook" data-book="${escapeHtml(book.name)}"><span class="fa-solid fa-xmark"></span></button>` : ''}
-                        </div>
+                        ${book.isExtra ? `<button type="button" class="phub-st-act-btn is-danger" title="移除此参考世界书" data-action="remove-extra-wibook" data-book="${escapeHtml(book.name)}">移除</button>` : ''}
+                      </div>
+                      <div class="phub-wv-wi-acts">
+                        <button type="button" class="phub-st-act-btn ${expanded ? 'is-accent' : ''}" data-action="toggle-wi-book-expand" data-book="${escapeHtml(book.name)}">${expanded ? '收起条目' : '勾选条目'}</button>
+                        <span class="phub-vtick" aria-hidden="true"></span>
+                        <button type="button" class="phub-st-act-btn" data-action="wi-select-preset" data-book="${escapeHtml(book.name)}" data-preset="enabled">仅启用</button>
+                        <span class="phub-vtick" aria-hidden="true"></span>
+                        <button type="button" class="phub-st-act-btn" data-action="wi-select-preset" data-book="${escapeHtml(book.name)}" data-preset="all">全选</button>
+                        <span class="phub-vtick" aria-hidden="true"></span>
+                        <button type="button" class="phub-st-act-btn" data-action="wi-select-preset" data-book="${escapeHtml(book.name)}" data-preset="none">清空</button>
                       </div>
                       ${entriesGridHtml}
                     </div>`;
@@ -928,100 +1002,93 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
           }
           ${
             availableExtraBooks.length > 0
-              ? `<div class="phub-ctx-controls">
-                  <select class="phub-select phub-select-sm" id="phub-add-extra-wibook-select">
-                    <option value="">+ 添加其他世界书作为参考...</option>
-                    ${availableExtraBooks.map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('')}
-                  </select>
-                </div>`
+              ? `<select class="phub-select phub-wv-select" id="phub-add-extra-wibook-select">
+                  <option value="">+ 添加其他世界书作为参考...</option>
+                  ${availableExtraBooks.map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('')}
+                </select>`
               : ''
           }
         </div>`
       : '';
 
     return `
-      <div class="phub-ctx-panel">
-        <div class="phub-ctx-header" data-action="toggle-ctx-panel">
-          <div class="phub-ctx-controls">
-            <span class="fa-solid fa-book-open-reader" style="color:var(--phub-accent);"></span>
-            <strong>剧情与角色卡参考源</strong>
-            <div class="phub-ctx-summary-tags">
-              ${
-                activeTags.length > 0
-                  ? activeTags.map((t) => `<span class="phub-mini-badge">${escapeHtml(t)}</span>`).join('')
-                  : `<span class="phub-muted">未勾选外部参考源（仅按输入要求生成）</span>`
-              }
-            </div>
-          </div>
-          <span class="phub-muted" style="font-size:0.79rem;">
-            ${state.ctxPanelOpen ? '收起 ▲' : '展开配置 ▼'}
+      <section class="phub-wv-card phub-wv-ctx-card">
+        <button type="button" class="phub-wv-ctx-head" data-action="toggle-ctx-panel" aria-expanded="${state.ctxPanelOpen ? 'true' : 'false'}">
+          <span class="phub-wv-ctx-label">参考源</span>
+          <span class="phub-wv-ctx-summary">
+            ${
+              activeSummaryParts.length > 0
+                ? escapeHtml(activeSummaryParts.join(' · '))
+                : '未勾选（仅按输入要求生成）'
+            }
           </span>
-        </div>
+          <span class="phub-wv-ctx-chevron">${state.ctxPanelOpen ? '收起 ▴' : '配置 ▾'}</span>
+        </button>
         ${
           state.ctxPanelOpen
-            ? `<div class="phub-ctx-body">
-                <div class="phub-ctx-row">
-                  <label class="phub-checkbox-inline">
+            ? `<div class="phub-wv-ctx-body">
+                <div class="phub-wv-ctx-item">
+                  <label class="phub-wv-check">
                     <input type="checkbox" id="phub-ctx-char" ${w.includeCharContext ? 'checked' : ''} />
-                    <span>读取当前角色卡人设（<strong>${escapeHtml(charName || '当前未打开角色卡')}</strong>）</span>
+                    <span class="phub-wv-check-txt">角色卡设定<span class="phub-wv-sub"> · ${escapeHtml(charName || '未打开角色')}</span></span>
                   </label>
                   ${
                     w.includeCharContext && charName
-                      ? `<button type="button" class="phub-btn phub-btn-xs" data-action="toggle-preview-char">${state.previewCharInfo ? '收起角色预览' : '预览角色设定'}</button>`
+                      ? `<button type="button" class="phub-st-act-btn ${state.previewCharInfo ? 'is-accent' : ''}" data-action="toggle-preview-char">${state.previewCharInfo ? '收起' : '预览'}</button>`
                       : ''
                   }
                 </div>
                 ${charPreviewHtml}
 
-                <div class="phub-ctx-row">
-                  <label class="phub-checkbox-inline">
+                <div class="phub-wv-ctx-item">
+                  <label class="phub-wv-check">
                     <input type="checkbox" id="phub-ctx-greeting" ${w.useGreeting ? 'checked' : ''} />
-                    <span>读取角色开场白（提取开场中属于 User 的身份处境与关系）</span>
+                    <span class="phub-wv-check-txt">角色开场白</span>
                   </label>
                   ${
-                    w.useGreeting
-                      ? `<div class="phub-ctx-controls">
-                          <select class="phub-select phub-select-sm" id="phub-ctx-greeting-select" ${greetings.length === 0 ? 'disabled' : ''}>
-                            ${
-                              greetings.length === 0
-                                ? `<option value="-1">当前角色无开场白</option>`
-                                : greetings
-                                    .map(
-                                      (g) =>
-                                        `<option value="${g.index}" ${g.index === effectiveGreetingIdx ? 'selected' : ''}>${escapeHtml(g.label)}${g.index === activeSwipeIndex ? ' [当前聊天使用]' : ''}</option>`
-                                    )
-                                    .join('')
-                            }
-                          </select>
-                          ${
-                            selectedGreetingObj
-                              ? `<button type="button" class="phub-btn phub-btn-xs" data-action="toggle-preview-greeting">${state.previewGreeting ? '收起开场白' : '预览开场白'}</button>`
-                              : ''
-                          }
-                        </div>`
+                    w.useGreeting && selectedGreetingObj
+                      ? `<button type="button" class="phub-st-act-btn ${state.previewGreeting ? 'is-accent' : ''}" data-action="toggle-preview-greeting">${state.previewGreeting ? '收起' : '预览'}</button>`
                       : ''
                   }
                 </div>
+                ${
+                  w.useGreeting
+                    ? `<div class="phub-wv-ctx-sub">
+                        <select class="phub-select phub-wv-select" id="phub-ctx-greeting-select" ${greetings.length === 0 ? 'disabled' : ''}>
+                          ${
+                            greetings.length === 0
+                              ? `<option value="-1">当前角色无开场白</option>`
+                              : greetings
+                                  .map(
+                                    (g) =>
+                                      `<option value="${g.index}" ${g.index === effectiveGreetingIdx ? 'selected' : ''}>${escapeHtml(g.label)}${g.index === activeSwipeIndex ? ' · 当前' : ''}</option>`
+                                  )
+                                  .join('')
+                          }
+                        </select>
+                      </div>`
+                    : ''
+                }
                 ${greetingPreviewHtml}
 
-                <div class="phub-ctx-row">
-                  <label class="phub-checkbox-inline">
+                <div class="phub-wv-ctx-item">
+                  <label class="phub-wv-check">
                     <input type="checkbox" id="phub-ctx-wi" ${w.useWorldInfo ? 'checked' : ''} />
-                    <span>读取世界书（World Info）背景设定（可按条目精细勾选）</span>
+                    <span class="phub-wv-check-txt">世界书背景<span class="phub-wv-sub"> · 可按条目勾选</span></span>
                   </label>
                 </div>
                 ${wiBooksHtml}
 
-                <div class="phub-ctx-row">
-                  <label class="phub-checkbox-inline">
+                <div class="phub-wv-ctx-item">
+                  <label class="phub-wv-check">
                     <input type="checkbox" id="phub-ctx-chat" ${w.useChatHistory ? 'checked' : ''} />
-                    <span>读取当前聊天最近上下文</span>
+                    <span class="phub-wv-check-txt">最近聊天上下文</span>
                   </label>
                   ${
                     w.useChatHistory
-                      ? `<div class="phub-ctx-controls">
-                          <span class="phub-muted" style="font-size:0.8rem;">最近消息条数：</span>
-                          <input type="number" min="1" max="100" class="phub-input" id="phub-ctx-chat-limit" style="width:72px;padding:3px 7px;" value="${escapeHtml(w.chatHistoryLimit)}" />
+                      ? `<div class="phub-wv-chat-num">
+                          <input type="number" min="1" max="100" class="phub-input phub-wv-num-in" id="phub-ctx-chat-limit" value="${escapeHtml(w.chatHistoryLimit)}" />
+                          <span>条</span>
                         </div>`
                       : ''
                   }
@@ -1029,7 +1096,7 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
               </div>`
             : ''
         }
-      </div>
+      </section>
     `;
   }
 
@@ -1042,10 +1109,10 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
       .map((b, idx) => {
         if (b.kind === 'same') {
           if (b.collapsed) {
-            return `<div class="phub-dblock-fold" data-action="toggle-diff-fold" data-idx="${idx}">··· 已折叠未改动内容（共 ${b.lines.length} 行，点击展开） ···</div>`;
+            return `<div class="phub-dblock-fold" data-action="toggle-diff-fold" data-idx="${idx}">··· 已折叠未改动内容（${b.lines.length} 行，点击展开） ···</div>`;
           }
           const canFold = b.lines.length > 6;
-          return `${canFold ? `<div class="phub-dblock-fold" data-action="toggle-diff-fold" data-idx="${idx}">▲ 收起下方未改动内容（${b.lines.length} 行）</div>` : ''}<div class="phub-dblock-same">${escapeHtml(b.lines.join('\n'))}</div>`;
+          return `${canFold ? `<div class="phub-dblock-fold" data-action="toggle-diff-fold" data-idx="${idx}">▲ 收起未改动内容（${b.lines.length} 行）</div>` : ''}<div class="phub-dblock-same">${escapeHtml(b.lines.join('\n'))}</div>`;
         }
         const delHtml = b.removedLines.length
           ? `<div class="phub-dblock-code phub-diff-del">${escapeHtml(b.removedLines.map((l) => `- ${l}`).join('\n'))}</div>`
@@ -1053,22 +1120,24 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
         const addHtml = b.addedLines.length
           ? `<div class="phub-dblock-code phub-diff-add">${escapeHtml(b.addedLines.map((l) => `+ ${l}`).join('\n'))}</div>`
           : '';
-        return `<div class="phub-dblock-change ${b.accepted ? 'is-accepted' : 'is-rejected'}" data-action="toggle-diff-block" data-idx="${idx}"><div class="phub-dblock-bar"><span>修改处 #${b.changeNo}：<strong>${b.accepted ? '已采纳新内容' : '已保留旧版原文'}</strong>（点击此块切换）</span></div>${delHtml}${addHtml}</div>`;
+        return `<div class="phub-dblock-change ${b.accepted ? 'is-accepted' : 'is-rejected'}" data-action="toggle-diff-block" data-idx="${idx}"><div class="phub-dblock-bar"><span>改动 #${b.changeNo} · <strong>${b.accepted ? '采纳新版' : '保留旧版'}</strong></span><span class="phub-wv-sub">点此切换</span></div>${delHtml}${addHtml}</div>`;
       })
       .join('');
 
     return `
-      <div class="phub-subpanel">
-        <div class="phub-between" style="margin-bottom:6px;">
-          <div class="phub-subpanel-title">Diff 智能对比视图（${escapeHtml(state.diffLabel || '新旧版本对比')} · 共 ${changeBlocks.length} 处改动）</div>
-          <div class="phub-toolbar-group">
-            <button type="button" class="phub-btn phub-btn-xs" data-action="diff-accept-all">全部采纳新内容</button>
-            <button type="button" class="phub-btn phub-btn-xs" data-action="diff-reject-all">全部保留旧版</button>
-            <button type="button" class="phub-btn phub-btn-primary phub-btn-xs" data-action="accept-merged-diff">确认合并并收起对比</button>
+      <section class="phub-wv-card">
+        <div class="phub-wv-sec-head">
+          <span class="phub-wv-sec-title">改动对比<span class="phub-wv-sub phub-num"> · ${changeBlocks.length} 处</span></span>
+          <div class="phub-wv-inline-acts">
+            <button type="button" class="phub-st-act-btn" data-action="diff-accept-all">全采纳</button>
+            <span class="phub-vtick" aria-hidden="true"></span>
+            <button type="button" class="phub-st-act-btn" data-action="diff-reject-all">全保留</button>
+            <span class="phub-vtick" aria-hidden="true"></span>
+            <button type="button" class="phub-st-act-btn is-accent" data-action="accept-merged-diff">确认合并</button>
           </div>
         </div>
         <div class="phub-diff-blocks">${blocksHtml}</div>
-      </div>
+      </section>
     `;
   }
 
@@ -1084,187 +1153,195 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
 
     const draftsHtml = state.showDrafts
       ? `
-        <div class="phub-subpanel">
-          <div class="phub-between">
-            <div class="phub-subpanel-title">历史草稿箱 (${curSettings.weaver.drafts.length})</div>
-            <button type="button" class="phub-btn phub-btn-xs" data-action="toggle-drafts">收起</button>
+        <section class="phub-wv-drawer">
+          <div class="phub-wv-sec-head">
+            <span class="phub-wv-sec-title">历史草稿<span class="phub-wv-sub phub-num"> (${curSettings.weaver.drafts.length})</span></span>
+            <button type="button" class="phub-st-act-btn" data-action="toggle-drafts">收起</button>
           </div>
           ${
             curSettings.weaver.drafts.length === 0
-              ? `<div class="phub-muted">暂无历史草稿，每次 AI 生成、润色或追加调整完成后都会自动存入草稿箱。</div>`
-              : `<div class="phub-draft-list">
+              ? `<div class="phub-wv-hint">暂无历史草稿，每次 AI 生成或润色后会自动留档。</div>`
+              : `<div class="phub-wv-draft-list">
                   ${curSettings.weaver.drafts
                     .map(
                       (d) => `
-                    <div class="phub-draft-item">
-                      <div>
-                        <div class="phub-patch-title">${escapeHtml(d.title)}</div>
-                        <div class="phub-muted">${new Date(d.createdAt).toLocaleString()} ${d.charName ? `· ${escapeHtml(d.charName)}` : ''} · ${d.content.length} 字</div>
+                    <div class="phub-wv-draft-row">
+                      <div class="phub-wv-draft-info">
+                        <div class="phub-wv-draft-title">${escapeHtml(d.title)}</div>
+                        <div class="phub-wv-draft-meta phub-num">${new Date(d.createdAt).toLocaleString()} ${d.charName ? `· ${escapeHtml(d.charName)}` : ''} · ${d.content.length} 字</div>
                       </div>
-                      <div class="phub-patch-btns">
-                        <button type="button" class="phub-btn phub-btn-xs" data-action="load-draft" data-id="${escapeHtml(d.id)}">回填到结果框</button>
-                        <button type="button" class="phub-icon-btn phub-danger-hover" data-action="delete-draft" data-id="${escapeHtml(d.id)}"><span class="fa-solid fa-trash-can"></span></button>
+                      <div class="phub-wv-inline-acts">
+                        <button type="button" class="phub-st-act-btn is-accent" data-action="load-draft" data-id="${escapeHtml(d.id)}">回填</button>
+                        <span class="phub-vtick" aria-hidden="true"></span>
+                        <button type="button" class="phub-st-act-btn is-danger" data-action="delete-draft" data-id="${escapeHtml(d.id)}">删除</button>
                       </div>
                     </div>`
                     )
                     .join('')}
                 </div>`
           }
-        </div>
+        </section>
       `
       : '';
 
-    const followUpHtml = `
-      <div class="phub-followup-box">
-        <div class="phub-followup-title">
-          <span><span class="fa-solid fa-comments"></span> 在当前结果基础上继续追加调整 / 重新生成</span>
-          <span class="phub-muted" style="font-weight:400;font-size:0.79rem;">输入内容常驻保留（发完不自动清空）；以追加要求为最优先迭代上方结果，上一版自动备份至草稿箱</span>
-        </div>
-        <textarea class="phub-textarea" id="phub-weaver-followup" rows="2" placeholder="例如：同一处设定、细节、描写不要在不同板块重复出现；或把身高改成 168cm，其余已生成好的字段保持不变...">${escapeHtml(state.weaverFollowUpInput)}</textarea>
-        <div class="phub-row-end">
-          ${
-            state.weaverLoading
-              ? `<button type="button" class="phub-btn phub-btn-danger" data-action="abort-weaver"><span class="fa-solid fa-stop"></span> 停止生成</button>`
-              : `<button type="button" class="phub-btn phub-btn-primary" data-action="run-weaver-followup">
-                  <span class="fa-solid fa-arrows-rotate"></span> 追加调整并重新生成
-                </button>`
-          }
-        </div>
-      </div>
-    `;
+    const templateHtml = state.weaverShowTemplate
+      ? `
+        <section class="phub-wv-drawer">
+          <div class="phub-wv-sec-head">
+            <span class="phub-wv-sec-title">内置 YAML 模板</span>
+            <div class="phub-wv-inline-acts">
+              <button type="button" class="phub-st-act-btn" data-action="reset-template">恢复默认</button>
+              <span class="phub-vtick" aria-hidden="true"></span>
+              <button type="button" class="phub-st-act-btn" data-action="toggle-template">收起</button>
+            </div>
+          </div>
+          <textarea class="phub-textarea phub-output-area phub-wv-ta" id="phub-weaver-template" rows="7">${escapeHtml(curSettings.weaver.template)}</textarea>
+        </section>
+      `
+      : '';
+
+    const shortCharName = charName && charName.length > 8 ? `${charName.slice(0, 8)}…` : charName;
+    const variantBtnText = shortCharName ? `存为「${shortCharName}」专属版` : '存为角色专属版';
 
     bodyEl.innerHTML = `
-      <div class="phub-toolbar-row phub-between">
-        <div class="phub-subtabs" style="margin:0;">
-          <button type="button" class="phub-subtab ${state.weaverMode === 'generate' ? 'active' : ''}" data-wmode="generate">
-            <span class="fa-solid fa-sparkles"></span> 从零生成新设
-          </button>
-          <button type="button" class="phub-subtab ${state.weaverMode === 'refine' ? 'active' : ''}" data-wmode="refine">
-            <span class="fa-solid fa-feather-pointed"></span> 深度润色与丰满扩写
-          </button>
+      <div class="phub-wv-page">
+        <div class="phub-wv-topbar">
+          <div class="phub-wv-modes" role="tablist" aria-label="AI 润色模式">
+            <button type="button" class="phub-st-vertab ${state.weaverMode === 'generate' ? 'is-active' : ''}" data-wmode="generate">从零生成</button>
+            <span class="phub-vtick" aria-hidden="true"></span>
+            <button type="button" class="phub-st-vertab ${state.weaverMode === 'refine' ? 'is-active' : ''}" data-wmode="refine">润色扩写</button>
+          </div>
+          <div class="phub-wv-inline-acts">
+            <button type="button" class="phub-st-act-btn ${state.weaverShowTemplate ? 'is-open is-accent' : ''}" data-action="toggle-template">模板</button>
+            <span class="phub-vtick" aria-hidden="true"></span>
+            <button type="button" class="phub-st-act-btn ${state.showDrafts ? 'is-open is-accent' : ''}" data-action="toggle-drafts">草稿<span class="phub-tag-cnt phub-num">(${curSettings.weaver.drafts.length})</span></button>
+          </div>
         </div>
-        <div class="phub-toolbar-group">
-          <button type="button" class="phub-btn" data-action="toggle-template">
-            <span class="fa-solid fa-code"></span> ${state.weaverShowTemplate ? '收起 YAML 模板' : '查看/编辑内置模板'}
-          </button>
-          <button type="button" class="phub-btn" data-action="toggle-drafts">
-            <span class="fa-solid fa-box-archive"></span> 草稿箱 (${curSettings.weaver.drafts.length})
-          </button>
-        </div>
-      </div>
 
-      ${draftsHtml}
+        ${draftsHtml}
+        ${templateHtml}
 
-      ${
-        state.weaverShowTemplate
-          ? `<div class="phub-subpanel">
-              <div class="phub-between">
-                <div class="phub-subpanel-title">内置 YAML 模板基石（严格锁定全部键名与年龄分段，严禁 AI 自创小标题或改键名）</div>
-                <button type="button" class="phub-btn phub-btn-xs" data-action="reset-template">恢复默认内置模板</button>
+        <div class="phub-wv-grid">
+          <div class="phub-wv-col-left">
+            ${renderContextReferencesPanel(curSettings, charName)}
+
+            <section class="phub-wv-card phub-wv-compose-card">
+              ${
+                state.weaverMode === 'refine'
+                  ? `<div class="phub-wv-block">
+                      <div class="phub-wv-sec-head">
+                        <span class="phub-wv-sec-title">待润色底稿</span>
+                        <div class="phub-wv-inline-acts">
+                          ${
+                            activeVarState.mode === 'variant' && activeVarState.activeVariant
+                              ? `<button type="button" class="phub-st-act-btn" data-action="pull-active-persona" title="读取当前专属版：${escapeHtml(activeVarState.activeVariant.name)}">读专属版</button>
+                                 <span class="phub-vtick" aria-hidden="true"></span>
+                                 <button type="button" class="phub-st-act-btn" data-action="pull-universal-base">读通用版</button>`
+                              : `<button type="button" class="phub-st-act-btn" data-action="pull-universal-base">读取当前人设</button>`
+                          }
+                        </div>
+                      </div>
+                      <textarea class="phub-textarea phub-wv-ta" id="phub-weaver-base" rows="4" placeholder="粘贴或点击右上角读取当前人设底稿...">${escapeHtml(state.weaverBaseForDiff)}</textarea>
+                    </div>
+                    <div class="phub-wv-dash-sep" aria-hidden="true"></div>`
+                  : ''
+              }
+
+              <div class="phub-wv-block">
+                <div class="phub-wv-sec-head">
+                  <span class="phub-wv-sec-title">${state.weaverMode === 'generate' ? '人设灵感 / 要求' : '润色 / 扩写要求'}</span>
+                  <span class="phub-wv-sub">${state.weaverMode === 'generate' ? '未提字段默认补全' : '留空即按模板扩写'}</span>
+                </div>
+                <textarea class="phub-textarea phub-wv-ta" id="phub-weaver-prompt" rows="3" placeholder="${
+                  state.weaverMode === 'generate'
+                    ? '写几句关键词即可，例如：22岁温和疏离的古董修复师，擅长微表情观察...'
+                    : '可留空直接按模板丰满扩写；或填写具体修改方向与适配要求...'
+                }">${escapeHtml(state.weaverInput)}</textarea>
               </div>
-              <textarea class="phub-textarea phub-output-area" id="phub-weaver-template" rows="9">${escapeHtml(curSettings.weaver.template)}</textarea>
-            </div>`
-          : ''
-      }
 
-      ${renderContextReferencesPanel(curSettings, charName)}
+              <div class="phub-wv-dash-sep" aria-hidden="true"></div>
 
-      ${
-        state.weaverMode === 'refine'
-          ? `<div class="phub-field">
-              <div class="phub-between" style="flex-wrap:wrap;gap:6px;">
-                <label>待润色 / 扩写的原始人设底稿（简单或不系统化的设定将自动按模板丰满补全）</label>
-                <div class="phub-toolbar-group">
+              <div class="phub-wv-run-row">
+                ${
+                  state.weaverMode === 'refine'
+                    ? `<label class="phub-wv-check" title="开启后按内置 YAML 模板标准键名重构并补全缺失字段；关闭则沿用原稿格式自由润色">
+                        <input type="checkbox" id="phub-weaver-align-schema" ${curSettings.weaver.alignSchemaInRefine ? 'checked' : ''} />
+                        <span class="phub-wv-check-txt">按内置 YAML 模板对齐并补全</span>
+                      </label>`
+                    : `<span class="phub-wv-hint">后台运行不中断，生成后自动存草稿</span>`
+                }
+                ${
+                  state.weaverLoading
+                    ? `<button type="button" class="phub-btn phub-btn-danger phub-wv-run-btn" data-action="abort-weaver"><span class="fa-solid fa-stop"></span> 停止生成</button>`
+                    : `<button type="button" class="phub-btn phub-btn-primary phub-wv-run-btn" data-action="run-weaver">
+                        <span class="fa-solid fa-wand-magic-sparkles"></span>
+                        <span>${state.weaverMode === 'generate' ? '开始生成人设' : '开始润色扩写'}</span>
+                      </button>`
+                }
+              </div>
+            </section>
+          </div>
+
+          <div class="phub-wv-col-right">
+            ${renderDiffSectionHtml()}
+
+            <section class="phub-wv-card phub-wv-result-card">
+              <div class="phub-wv-sec-head">
+                <span class="phub-wv-sec-title">结果正文<span class="phub-wv-sub phub-num" id="phub-weaver-charcount"> · ${state.weaverOutput.length} 字</span></span>
+                <div class="phub-wv-inline-acts">
+                  <button type="button" class="phub-st-act-btn" data-action="save-manual-draft">存草稿</button>
+                  <span class="phub-vtick" aria-hidden="true"></span>
+                  <button type="button" class="phub-st-act-btn is-accent" data-action="zoom-weaver-output">放大编辑</button>
+                </div>
+              </div>
+
+              <textarea class="phub-textarea phub-output-area phub-wv-ta phub-wv-out-ta" id="phub-weaver-output" rows="9" placeholder="AI 生成或润色后的人设将实时流式输出至此，支持直接手动修改...">${escapeHtml(state.weaverOutput)}</textarea>
+
+              <div class="phub-wv-dash-sep" aria-hidden="true"></div>
+
+              <div class="phub-wv-block">
+                <div class="phub-wv-sec-head">
+                  <span class="phub-wv-sec-title">追加调整</span>
+                  <span class="phub-wv-sub">输入保留 · 上一版自动留档</span>
+                </div>
+                <div class="phub-wv-followup-row">
+                  <textarea class="phub-textarea phub-wv-ta" id="phub-weaver-followup" rows="2" placeholder="例如：把身高改为 168cm，避免重复描写，其余保持不变...">${escapeHtml(state.weaverFollowUpInput)}</textarea>
                   ${
-                    activeVarState.mode === 'variant' && activeVarState.activeVariant
-                      ? `<button type="button" class="phub-btn phub-btn-xs" data-action="pull-active-persona">读取当前专属版 (${escapeHtml(activeVarState.activeVariant.name)})</button>
-                         <button type="button" class="phub-btn phub-btn-xs" data-action="pull-universal-base">读取默认通用原版</button>`
-                      : `<button type="button" class="phub-btn phub-btn-xs" data-action="pull-universal-base">重新读取当前通用原版</button>`
+                    state.weaverLoading
+                      ? `<button type="button" class="phub-btn phub-btn-danger phub-wv-followup-btn" data-action="abort-weaver">停止</button>`
+                      : `<button type="button" class="phub-btn phub-wv-followup-btn" data-action="run-weaver-followup">追加重生成</button>`
                   }
                 </div>
               </div>
-              <textarea class="phub-textarea" id="phub-weaver-base" rows="5" placeholder="粘贴或读取要润色扩写的原始人设...">${escapeHtml(state.weaverBaseForDiff)}</textarea>
-            </div>`
-          : ''
-      }
 
-      <div class="phub-field">
-        <label>${
-          state.weaverMode === 'generate'
-            ? '输入你的核心人设要求 / 灵感关键词（最高优先级；未提及的模板字段将默认主动推演丰满，若不希望补充未提及字段请注明）'
-            : '输入你的修改与扩写要求（最高优先级；留空则直接将上方简单底稿按内置模板全面扩写丰满；若不希望补充未提及字段请注明）'
-        }</label>
-        <textarea class="phub-textarea" id="phub-weaver-prompt" rows="3" placeholder="${
-          state.weaverMode === 'generate'
-            ? '例如：22岁表面温和疏离的古董修复师，擅长微表情观察与旧物鉴伪；直接写简单几句即可，插件会严格按内置模板为你丰满成完整人设...'
-            : '可留空一键系统化扩写丰满；也可填写具体要求，例如：结合当前角色卡与开场白把人设改写成适配该角色的专属版本...'
-        }">${escapeHtml(state.weaverInput)}</textarea>
-      </div>
+              <div class="phub-wv-dash-sep" aria-hidden="true"></div>
 
-      <div class="phub-toolbar-row phub-between">
-        <div>
-          ${
-            state.weaverMode === 'refine'
-              ? `<label class="phub-checkbox-inline" title="开启后将严格按照内置 YAML 模板的标准键名重构并补全所有缺失板块；关闭则仅在原稿原有格式上自由润色">
-                  <input type="checkbox" id="phub-weaver-align-schema" ${curSettings.weaver.alignSchemaInRefine ? 'checked' : ''} />
-                  <span>以内置 YAML 模板为基础严格对齐键名并丰满缺失字段</span>
-                </label>`
-              : `<span class="phub-muted" style="font-size:0.8rem;">优先级：你的明确要求（最优先）➜ 严格锁定内置 YAML 模板并主动丰满 ➜ 已勾选参考源（后台可继续生成）</span>`
-          }
-        </div>
-        <div class="phub-toolbar-group">
-          ${
-            state.weaverLoading
-              ? `<button type="button" class="phub-btn phub-btn-danger" data-action="abort-weaver"><span class="fa-solid fa-stop"></span> 停止生成</button>`
-              : `<button type="button" class="phub-btn phub-btn-primary" data-action="run-weaver">
-                  <span class="fa-solid fa-wand-magic-sparkles"></span>
-                  ${state.weaverMode === 'generate' ? '开始 AI 生成完整人设' : '开始 AI 润色与丰满扩写'}
-                </button>`
-          }
-        </div>
-      </div>
+              <div class="phub-wv-apply-grid">
+                <button type="button" class="phub-btn phub-btn-primary phub-wv-apply-btn" data-action="save-as-char-variant" title="${charName ? `存为「${escapeHtml(charName)}」的专属覆盖版（切至其他角色自动恢复通用原版）` : '存为角色关联专属覆盖版'}">
+                  <span>${escapeHtml(variantBtnText)}</span>
+                </button>
+                <button type="button" class="phub-btn phub-wv-apply-btn" data-action="apply-to-active" title="覆盖更新「${escapeHtml(snap.activeName)}」的默认通用原版">
+                  <span>覆盖通用原版</span>
+                </button>
+              </div>
 
-      ${renderDiffSectionHtml()}
-
-      <div class="phub-field" style="margin-top:10px;">
-        <div class="phub-between">
-          <label>生成 / 合并结果编辑区（支持直接手动微调文字，也可在下方继续追加 AI 调整要求）</label>
-          <span class="phub-muted phub-num" id="phub-weaver-charcount">${state.weaverOutput.length} 字</span>
-        </div>
-        <textarea class="phub-textarea phub-output-area" id="phub-weaver-output" rows="10" placeholder="AI 生成或润色后的完整人设将实时流式输出至此处（即使收起面板，也会在后台继续生成并自动保存）...">${escapeHtml(state.weaverOutput)}</textarea>
-      </div>
-
-      ${followUpHtml}
-
-      <div class="phub-action-bar phub-between" style="margin-top:10px;">
-        <div class="phub-toolbar-group">
-          <button type="button" class="phub-btn phub-btn-primary" data-action="save-as-char-variant" title="存为当前人设下的角色关联专属覆盖版（保留原名字与原头像，切至其他角色自动恢复通用原版）">
-            <span class="fa-solid fa-masks-theater"></span> ${charName ? `存为「${escapeHtml(charName)}」专属覆盖版` : '存为角色专属覆盖版...'}
-          </button>
-          <button type="button" class="phub-btn" data-action="apply-to-active" title="更新当前人设的默认通用原版（所有未关联专属版的角色均使用此原版）">
-            <span class="fa-solid fa-check-double"></span> 覆盖通用原版 (${escapeHtml(snap.activeName)})
-          </button>
-          <button type="button" class="phub-btn" data-action="save-manual-draft">
-            <span class="fa-solid fa-bookmark"></span> 存入草稿箱
-          </button>
-        </div>
-
-        <div class="phub-wi-bar">
-          <select class="phub-select phub-select-sm" id="phub-wi-select" title="选择要同步写入的世界书">
-            ${
-              state.worldBooks.length === 0
-                ? `<option value="">未检测到世界书</option>`
-                : state.worldBooks
-                    .map(
-                      (b) =>
-                        `<option value="${escapeHtml(b)}" ${b === state.selectedWorldBook ? 'selected' : ''}>${escapeHtml(b)}</option>`
-                    )
-                    .join('')
-            }
-          </select>
-          <button type="button" class="phub-btn" data-action="sync-worldinfo" title="将结果区人设写入所选世界书的 [User人设] 常驻条目">
-            <span class="fa-solid fa-globe"></span> 同步至世界书
-          </button>
+              <div class="phub-wv-wi-sync-row">
+                <select class="phub-select phub-wv-select" id="phub-wi-select" title="选择要同步写入的世界书">
+                  ${
+                    state.worldBooks.length === 0
+                      ? `<option value="">未检测到世界书</option>`
+                      : state.worldBooks
+                          .map(
+                            (b) =>
+                              `<option value="${escapeHtml(b)}" ${b === state.selectedWorldBook ? 'selected' : ''}>${escapeHtml(b)}</option>`
+                          )
+                          .join('')
+                  }
+                </select>
+                <button type="button" class="phub-btn phub-wv-sync-btn" data-action="sync-worldinfo" title="将结果区人设写入所选世界书的 [User人设] 常驻条目">同步世界书</button>
+              </div>
+            </section>
+          </div>
         </div>
       </div>
     `;
@@ -1305,7 +1382,7 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
       state.weaverOutput = e.target.value;
       curSettings.weaver.lastOutput = state.weaverOutput;
       const cnt = bodyEl.querySelector('#phub-weaver-charcount');
-      if (cnt) cnt.textContent = `${state.weaverOutput.length} 字`;
+      if (cnt) cnt.textContent = ` · ${state.weaverOutput.length} 字`;
     });
 
     bodyEl.querySelector('#phub-weaver-template')?.addEventListener('input', (e) => {
@@ -1592,6 +1669,8 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
         } else if (action === 'delete-draft') {
           removeWeaverDraft(el.getAttribute('data-id'));
           renderWeaverTab(bodyEl);
+        } else if (action === 'zoom-weaver-output') {
+          openWeaverResultZoomModal(bodyEl);
         } else if (action === 'sync-worldinfo') {
           if (!state.weaverOutput.trim()) {
             notify('warning', '请先生成或填写要同步的人设内容');
@@ -1627,37 +1706,41 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
     const sharedSectionHtml =
       curSettings.api.mode === 'shared'
         ? `
-          <div class="phub-subpanel">
-            <div class="phub-between">
-              <div class="phub-subpanel-title">柏宝箱 / 柏宝书共享渠道 (<code>baibai_api_channels</code>)</div>
+          <section class="phub-wv-card">
+            <div class="phub-wv-sec-head">
+              <span class="phub-wv-sec-title">柏宝箱 / 柏宝书共享渠道<span class="phub-wv-sub"> · baibai_api_channels</span></span>
               ${
                 canEditSharedChannels()
-                  ? `<button type="button" class="phub-btn phub-btn-xs" data-action="new-shared-channel"><span class="fa-solid fa-plus"></span> 新增共享渠道</button>`
-                  : `<span class="phub-muted">只读兼容模式 (旧版柏宝书)</span>`
+                  ? `<button type="button" class="phub-st-act-btn is-accent" data-action="new-shared-channel">+ 新增渠道</button>`
+                  : `<span class="phub-wv-sub">只读兼容</span>`
               }
             </div>
             ${
               sharedChannels.length === 0
-                ? `<div class="phub-empty-box">当前尚未检测到柏宝箱或柏宝书已保存的共享渠道。你可以直接点击右上角「新增共享渠道」（保存后柏宝箱/柏宝书也会自动同步识别），或切换为「内置独立副 API」。</div>`
-                : `<div class="phub-channel-list">
+                ? `<div class="phub-empty-box">当前尚未检测到共享渠道，点击右上角「+ 新增渠道」或切换为内置独立副 API。</div>`
+                : `<div class="phub-ch-list">
                     ${sharedChannels
                       .map(
                         (ch) => `
-                      <label class="phub-patch-card phub-clickable ${curSettings.api.sharedChannelId === ch.id ? 'is-selected' : ''}">
-                        <div class="phub-patch-main">
-                          <input type="radio" name="phub-shared-ch" value="${escapeHtml(ch.id)}" ${curSettings.api.sharedChannelId === ch.id ? 'checked' : ''} />
-                          <div class="phub-patch-texts">
-                            <div class="phub-patch-title">${escapeHtml(ch.name)} <span class="phub-mini-badge">${escapeHtml(ch.model || '未设模型')}</span></div>
-                            <div class="phub-muted">${escapeHtml(ch.url || '未填地址')} · ${ch.stream ? '流式开启' : '非流式'}${ch.reasoningEffort ? ` · 思考:${escapeHtml(ch.reasoningEffort)}` : ''}</div>
+                      <label class="phub-ch-card phub-clickable ${curSettings.api.sharedChannelId === ch.id ? 'is-selected' : ''}">
+                        <div class="phub-ch-head">
+                          <div class="phub-ch-title-wrap">
+                            <input type="radio" name="phub-shared-ch" value="${escapeHtml(ch.id)}" ${curSettings.api.sharedChannelId === ch.id ? 'checked' : ''} />
+                            <span class="phub-ch-name">${escapeHtml(ch.name)}</span>
                           </div>
-                          <div class="phub-patch-btns">
-                            <button type="button" class="phub-btn phub-btn-xs" data-action="test-shared-ch" data-id="${escapeHtml(ch.id)}">测速/连通</button>
+                          <div class="phub-wv-inline-acts">
+                            <button type="button" class="phub-st-act-btn" data-action="test-shared-ch" data-id="${escapeHtml(ch.id)}">测速</button>
                             ${
                               canEditSharedChannels()
-                                ? `<button type="button" class="phub-icon-btn" data-action="edit-shared-ch" data-id="${escapeHtml(ch.id)}"><span class="fa-solid fa-pen"></span></button>`
+                                ? `<span class="phub-vtick" aria-hidden="true"></span>
+                                   <button type="button" class="phub-st-act-btn" data-action="edit-shared-ch" data-id="${escapeHtml(ch.id)}">编辑</button>`
                                 : ''
                             }
                           </div>
+                        </div>
+                        <div class="phub-ch-meta">
+                          <div class="phub-ch-model" title="${escapeHtml(ch.model || '未设模型')}">${escapeHtml(ch.model || '未设模型')}</div>
+                          <div class="phub-ch-url" title="${escapeHtml(ch.url || '未填地址')}">${escapeHtml(ch.url || '未填地址')} · ${ch.stream ? '流式开启' : '非流式'}${ch.reasoningEffort ? ` · 思考:${escapeHtml(ch.reasoningEffort)}` : ''}</div>
                         </div>
                       </label>`
                       )
@@ -1669,98 +1752,102 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
                 ? renderChannelForm('shared', state.editingSharedDraft)
                 : ''
             }
-          </div>
+          </section>
         `
         : '';
 
     const builtinSectionHtml =
       curSettings.api.mode === 'builtin'
-        ? `<div class="phub-subpanel">
-            <div class="phub-subpanel-title">本插件内置独立副 API 配置（仅本插件自用）</div>
+        ? `<section class="phub-wv-card">
+            <div class="phub-wv-sec-head">
+              <span class="phub-wv-sec-title">内置独立副 API<span class="phub-wv-sub"> · 仅本插件自用</span></span>
+            </div>
             ${renderChannelForm('builtin', builtin)}
-          </div>`
+          </section>`
         : '';
 
     bodyEl.innerHTML = `
-      <div class="phub-subpanel">
-        <div class="phub-subpanel-title">AI 生成与补丁调用通道选择</div>
-        <div class="phub-radio-cards">
-          <label class="phub-radio-card ${curSettings.api.mode === 'main' ? 'active' : ''}">
-            <input type="radio" name="phub-api-mode" value="main" ${curSettings.api.mode === 'main' ? 'checked' : ''} />
-            <div>
-              <div class="phub-patch-title">跟随酒馆主对话 API</div>
-              <div class="phub-muted">零额外配置，直接使用当前聊天选中的模型与预设端点</div>
-            </div>
-          </label>
-          <label class="phub-radio-card ${curSettings.api.mode === 'shared' ? 'active' : ''}">
-            <input type="radio" name="phub-api-mode" value="shared" ${curSettings.api.mode === 'shared' ? 'checked' : ''} />
-            <div>
-              <div class="phub-patch-title">复用柏宝箱 / 柏宝书共享渠道 (${sharedChannels.length})</div>
-              <div class="phub-muted">双向实时同步 <code>baibai_api_channels</code>（当前模式：${escapeHtml(sharedMode)}）</div>
-            </div>
-          </label>
-          <label class="phub-radio-card ${curSettings.api.mode === 'builtin' ? 'active' : ''}">
-            <input type="radio" name="phub-api-mode" value="builtin" ${curSettings.api.mode === 'builtin' ? 'checked' : ''} />
-            <div>
-              <div class="phub-patch-title">插件内置独立副 API</div>
-              <div class="phub-muted">单独指定 OpenAI 兼容反代/中转接口，不占用主对话上下文</div>
-            </div>
-          </label>
-        </div>
-      </div>
-
-      ${sharedSectionHtml}
-      ${builtinSectionHtml}
-
-      <div class="phub-subpanel">
-        <div class="phub-subpanel-title">界面外观与原生面板接管</div>
-        <div class="phub-form-grid">
-          <label class="phub-checkbox-inline" style="font-weight:600;">
-            <input type="checkbox" id="phub-ui-takeover-native" ${curSettings.ui.takeoverNativePanel ? 'checked' : ''} />
-            <span>接管酒馆原生「用户设定」界面（可选项：关闭后保持酒馆原生面板不变，沿用独立入口弹窗打开人设管家）</span>
-          </label>
-          <div class="phub-field-row">
-            <div class="phub-field">
-              <label>工作台配色主题</label>
-              <select class="phub-select" id="phub-ui-theme">
-                <option value="st" ${curSettings.ui.theme === 'st' ? 'selected' : ''}>自适应跟随酒馆当前美化主题（推荐）</option>
-                <option value="cozy" ${curSettings.ui.theme === 'cozy' ? 'selected' : ''}>暖棕羊皮纸 (Cozy Warm)</option>
-                <option value="night" ${curSettings.ui.theme === 'night' ? 'selected' : ''}>静谧深夜蓝 (Deep Night)</option>
-              </select>
-            </div>
-            <div class="phub-field">
-              <label>背景不透明度兜底：<span id="phub-opacity-val">${escapeHtml(curSettings.ui.modalOpacity ?? 96)}%</span>（防透明 UI 透字）</label>
-              <input type="range" min="80" max="100" step="1" id="phub-ui-opacity" value="${escapeHtml(curSettings.ui.modalOpacity ?? 96)}" />
-            </div>
+      <div class="phub-set-page">
+        <section class="phub-wv-card">
+          <div class="phub-wv-sec-head">
+            <span class="phub-wv-sec-title">AI 调用通道</span>
           </div>
-          <label class="phub-checkbox-inline">
-            <input type="checkbox" id="phub-ui-enhance-native" ${curSettings.ui.enhanceNativePanel ? 'checked' : ''} />
-            <span>未启用完整接管时，在原生用户面板顶部注入搜索与标签筛选栏</span>
-          </label>
-          <label class="phub-checkbox-inline">
-            <input type="checkbox" id="phub-ui-show-drawer" ${curSettings.ui.showTweakerDrawer ? 'checked' : ''} />
-            <span>未启用完整接管时，在原生人设描述框下方显示「设定微调」状态抽屉</span>
-          </label>
-        </div>
-      </div>
+          <div class="phub-radio-cards">
+            <label class="phub-radio-card ${curSettings.api.mode === 'main' ? 'active' : ''}">
+              <input type="radio" name="phub-api-mode" value="main" ${curSettings.api.mode === 'main' ? 'checked' : ''} />
+              <div class="phub-radio-texts">
+                <div class="phub-patch-title">跟随酒馆主 API</div>
+                <div class="phub-muted">零配置，直接沿用当前聊天模型</div>
+              </div>
+            </label>
+            <label class="phub-radio-card ${curSettings.api.mode === 'shared' ? 'active' : ''}">
+              <input type="radio" name="phub-api-mode" value="shared" ${curSettings.api.mode === 'shared' ? 'checked' : ''} />
+              <div class="phub-radio-texts">
+                <div class="phub-patch-title">柏宝箱 / 柏宝书共享渠道 (${sharedChannels.length})</div>
+                <div class="phub-muted">双向同步 baibai_api_channels · ${escapeHtml(sharedMode)}</div>
+              </div>
+            </label>
+            <label class="phub-radio-card ${curSettings.api.mode === 'builtin' ? 'active' : ''}">
+              <input type="radio" name="phub-api-mode" value="builtin" ${curSettings.api.mode === 'builtin' ? 'checked' : ''} />
+              <div class="phub-radio-texts">
+                <div class="phub-patch-title">插件内置独立副 API</div>
+                <div class="phub-muted">独立 OpenAI 兼容接口，不占主对话</div>
+              </div>
+            </label>
+          </div>
+        </section>
 
-      <div class="phub-subpanel">
-        <div class="phub-subpanel-title">全量数据备份与恢复</div>
-        <div class="phub-action-bar">
-          <button type="button" class="phub-btn" data-action="export-all-backup">
-            <span class="fa-solid fa-file-export"></span> 导出插件配置（专属多版本/标签/草稿/微调补丁）
-          </button>
-          <label class="phub-btn phub-clickable">
-            <span class="fa-solid fa-file-import"></span> 从插件备份恢复
-            <input type="file" id="phub-import-all-file" accept=".json" style="display:none;" />
-          </label>
-          <button type="button" class="phub-btn" data-action="native-backup-settings">
-            <span class="fa-solid fa-download"></span> 酒馆原生人设导出备份
-          </button>
-          <button type="button" class="phub-btn" data-action="native-restore-settings">
-            <span class="fa-solid fa-upload"></span> 酒馆原生人设导入恢复
-          </button>
-        </div>
+        ${sharedSectionHtml}
+        ${builtinSectionHtml}
+
+        <section class="phub-wv-card">
+          <div class="phub-wv-sec-head">
+            <span class="phub-wv-sec-title">外观与原生面板接管</span>
+          </div>
+          <div class="phub-form-grid">
+            <label class="phub-wv-check">
+              <input type="checkbox" id="phub-ui-takeover-native" ${curSettings.ui.takeoverNativePanel ? 'checked' : ''} />
+              <span class="phub-wv-check-txt"><strong>接管酒馆原生「用户设定」界面</strong><span class="phub-wv-sub"> · 关闭后恢复原生面板</span></span>
+            </label>
+            <div class="phub-field-row">
+              <div class="phub-field">
+                <label>工作台配色主题</label>
+                <select class="phub-select phub-wv-select" id="phub-ui-theme">
+                  <option value="st" ${curSettings.ui.theme === 'st' ? 'selected' : ''}>自适应跟随酒馆美化（推荐）</option>
+                  <option value="cozy" ${curSettings.ui.theme === 'cozy' ? 'selected' : ''}>暖棕羊皮纸 (Cozy Warm)</option>
+                  <option value="night" ${curSettings.ui.theme === 'night' ? 'selected' : ''}>静谧深夜蓝 (Deep Night)</option>
+                </select>
+              </div>
+              <div class="phub-field">
+                <label>背景不透明度：<span id="phub-opacity-val" class="phub-num">${escapeHtml(curSettings.ui.modalOpacity ?? 96)}%</span></label>
+                <input type="range" min="80" max="100" step="1" id="phub-ui-opacity" value="${escapeHtml(curSettings.ui.modalOpacity ?? 96)}" />
+              </div>
+            </div>
+            <label class="phub-wv-check">
+              <input type="checkbox" id="phub-ui-enhance-native" ${curSettings.ui.enhanceNativePanel ? 'checked' : ''} />
+              <span class="phub-wv-check-txt">未接管时在原生面板顶部注入搜索与标签栏</span>
+            </label>
+            <label class="phub-wv-check">
+              <input type="checkbox" id="phub-ui-show-drawer" ${curSettings.ui.showTweakerDrawer ? 'checked' : ''} />
+              <span class="phub-wv-check-txt">未接管时在描述框下方显示微调状态抽屉</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="phub-wv-card">
+          <div class="phub-wv-sec-head">
+            <span class="phub-wv-sec-title">数据备份与恢复</span>
+          </div>
+          <div class="phub-wv-apply-grid">
+            <button type="button" class="phub-btn phub-wv-apply-btn" data-action="export-all-backup">导出插件配置</button>
+            <label class="phub-btn phub-wv-apply-btn phub-clickable">
+              <span>导入插件备份</span>
+              <input type="file" id="phub-import-all-file" accept=".json" style="display:none;" />
+            </label>
+            <button type="button" class="phub-btn phub-wv-apply-btn" data-action="native-backup-settings">导出酒馆原生人设</button>
+            <button type="button" class="phub-btn phub-wv-apply-btn" data-action="native-restore-settings">恢复酒馆原生人设</button>
+          </div>
+        </section>
       </div>
     `;
 
@@ -2063,7 +2150,7 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
         ta.scrollTop = ta.scrollHeight;
       }
       const cnt = hostEl.querySelector('#phub-weaver-charcount');
-      if (cnt) cnt.textContent = `${fullText.length} 字`;
+      if (cnt) cnt.textContent = ` · ${fullText.length} 字`;
     },
     unmount: () => {
       if (destroyed) return;
