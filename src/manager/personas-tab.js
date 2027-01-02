@@ -51,6 +51,8 @@ import {
   setChatVariantOverride,
   resolvePersonaVariantState,
   updateUniversalBaseDescription,
+  scheduleLivePersonaDescriptionSync,
+  flushPendingPersonaEdits,
   upsertPersonaVariant,
   saveForCurrentCharacterVariant,
   togglePersonaVariantEnabled,
@@ -69,6 +71,9 @@ const SMART_FILTER_LOCKED = '__smart_locked__';
 const INLINE_CAM_SVG = `<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 5.2h2l1-1.5h5l1 1.5h2a1.3 1.3 0 0 1 1.3 1.3v5.5a1.3 1.3 0 0 1-1.3 1.3h-11a1.3 1.3 0 0 1-1.3-1.3V6.5a1.3 1.3 0 0 1 1.3-1.3Z"/><circle cx="8" cy="9" r="2.2"/></svg>`;
 
 const INLINE_PENCIL_SVG = `<svg viewBox="0 0 16 16" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.4 2.6a1.5 1.5 0 0 1 2.1 2.1L5.3 12.9 2.2 13.8l.9-3.1L11.4 2.6Z"/><path d="M9.9 4.1l2 2"/></svg>`;
+
+let personaSearchTimer = null;
+let varCharSearchTimer = null;
 
 /**
  * 生成清爽无胶囊的单行副标（仅用于「列表」模式，用 · 分隔备注、专属版与绑定状态）
@@ -116,13 +121,104 @@ function buildAvatarTileBasicInfo(item) {
   return (item.meta.note || item.title || '').trim();
 }
 
+function filterPersonasList(enriched, effectiveTag, activeNameKey, rawQuery) {
+  const q = (rawQuery || '').trim().toLowerCase();
+  return enriched.filter((item) => {
+    if (effectiveTag === SMART_FILTER_SAME_USER) {
+      if ((item.name || '').trim().toLowerCase() !== activeNameKey) return false;
+    } else if (effectiveTag === SMART_FILTER_HAS_VARIANT) {
+      if (item.vState.variants.length === 0) return false;
+    } else if (effectiveTag === SMART_FILTER_LOCKED) {
+      if (!item.isDefault && !item.isChatLocked && item.connectionsCount === 0) return false;
+    } else if (effectiveTag !== 'all') {
+      if (!item.meta.tags.includes(effectiveTag)) return false;
+    }
+
+    if (!q) return true;
+    const noteStr = (item.meta.note || item.title || '').toLowerCase();
+    return (
+      item.name.toLowerCase().includes(q) ||
+      noteStr.includes(q) ||
+      item.meta.tags.some((t) => t.toLowerCase().includes(q)) ||
+      item.vState.variants.some(
+        (v) =>
+          v.name.toLowerCase().includes(q) ||
+          v.boundCharacters.some((c) => c.toLowerCase().includes(q))
+      )
+    );
+  });
+}
+
+function buildPersonasRosterHtml(filtered, totalSnapCount, viewMode) {
+  if (filtered.length === 0) {
+    return `
+      <div class="phub-empty-box">
+        ${
+          totalSnapCount === 0
+            ? '当前尚未创建独立头像人设，可点击上方「上传头像」或「+ 新建」创建，也可直接在右侧编辑当前人设与专属版本。'
+            : '没有匹配当前筛选标签或搜索词的人设。'
+        }
+      </div>
+    `;
+  }
+  if (viewMode === 'avatar') {
+    return `
+      <div class="phub-a-avatar-grid">
+        ${filtered
+          .map((p) => {
+            const tileSub = buildAvatarTileBasicInfo(p);
+            const fullTip = `${p.name} — ${buildCleanListSubtitle(p)}`;
+            const bindBadgeHtml =
+              p.connectionsCount > 0
+                ? `<span class="phub-a-bind-corner ${p.isBoundToCurrentChar ? 'is-current-char' : ''} phub-num" title="${escapeHtml(
+                    p.isBoundToCurrentChar
+                      ? `已绑定当前角色（共绑定 ${p.connectionsCount} 个角色）`
+                      : `已绑定 ${p.connectionsCount} 个角色`
+                  )}">${p.connectionsCount}</span>`
+                : '';
+            return `
+          <div class="phub-a-avatar-tile ${p.isActive ? 'is-active' : ''}" data-act="select-persona" data-id="${escapeHtml(p.avatarId)}" title="${escapeHtml(fullTip)}">
+            <div class="phub-a-tile-img-wrap ${p.isDefault ? 'is-default' : ''}">
+              <img class="phub-a-tile-img" src="${escapeHtml(p.thumbnailUrl)}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async" onerror="this.src='/img/user-default.png'" />
+              ${bindBadgeHtml}
+              <button type="button" class="phub-a-mobile-more is-tile" data-act="open-mobile-sheet" data-id="${escapeHtml(p.avatarId)}" aria-label="人设操作">⋯</button>
+            </div>
+            <div class="phub-a-tile-name">${escapeHtml(p.name)}</div>
+            <div class="phub-a-tile-sub">${tileSub ? escapeHtml(tileSub) : ''}</div>
+          </div>
+        `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+  return `
+    <div class="phub-a-list-grid">
+      ${filtered
+        .map((p) => {
+          const rightStat = buildCleanRightStatus(p);
+          const subLine = buildCleanListSubtitle(p);
+          return `
+            <div class="phub-a-list-card ${p.isActive ? 'is-active' : ''}" data-act="select-persona" data-id="${escapeHtml(p.avatarId)}">
+              <img class="phub-a-list-ava ${p.isDefault ? 'is-default' : ''}" src="${escapeHtml(p.thumbnailUrl)}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async" onerror="this.src='/img/user-default.png'" />
+              <div class="phub-a-list-info">
+                <div class="phub-a-list-top">
+                  <span class="phub-a-list-name">${escapeHtml(p.name)}</span>
+                  ${rightStat ? `<span class="phub-a-list-stat">${escapeHtml(rightStat)}</span>` : ''}
+                </div>
+                <div class="phub-a-list-sub">${escapeHtml(subLine)}</div>
+              </div>
+              <button type="button" class="phub-a-mobile-more" data-act="open-mobile-sheet" data-id="${escapeHtml(p.avatarId)}" aria-label="更多操作">⋯</button>
+            </div>
+          `;
+        })
+        .join('')}
+    </div>
+  `;
+}
+
 export function renderPersonasStudioTab(bodyEl, ctxHooks) {
-  const {
-    state,
-    persistWeaverDraftState,
-    refreshWorldBooksAndEntries,
-    fullRender,
-  } = ctxHooks;
+  const { state } = ctxHooks;
 
   const curSettings = getSettings();
   const snap = getNativePersonasSnapshot();
@@ -130,11 +226,14 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
   const activeTag = curSettings.ui.activeTag || 'all';
   const viewMode = curSettings.ui.viewMode === 'avatar' ? 'avatar' : 'list';
   const mobileSub = state.mobilePersonasSub === 'current' ? 'current' : 'library';
-  const q = (state.searchQuery || '').trim().toLowerCase();
+  const ctxHint = {
+    charName: getCurrentCharacterName(),
+    chatCompositeKey: getCurrentChatCompositeKey(),
+  };
 
   const enriched = snap.items.map((item) => {
     const meta = getPersonaMeta(item.avatarId);
-    const vState = resolvePersonaVariantState(item.avatarId, snap);
+    const vState = resolvePersonaVariantState(item.avatarId, snap, ctxHint);
     return { ...item, meta, vState };
   });
 
@@ -163,7 +262,7 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
       connectionsCount: 0,
       thumbnailUrl: '/img/user-default.png',
       meta: getPersonaMeta(snap.activeAvatar || ''),
-      vState: resolvePersonaVariantState(snap.activeAvatar || '', snap),
+      vState: resolvePersonaVariantState(snap.activeAvatar || '', snap, ctxHint),
     };
 
   // 统计与当前激活人设完全同名的人设数量（>= 2 时提供「与当前同名」快捷筛选）
@@ -193,30 +292,7 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
   }
   const effectiveTag = curSettings.ui.activeTag || 'all';
 
-  const filtered = enriched.filter((item) => {
-    if (effectiveTag === SMART_FILTER_SAME_USER) {
-      if ((item.name || '').trim().toLowerCase() !== activeNameKey) return false;
-    } else if (effectiveTag === SMART_FILTER_HAS_VARIANT) {
-      if (item.vState.variants.length === 0) return false;
-    } else if (effectiveTag === SMART_FILTER_LOCKED) {
-      if (!item.isDefault && !item.isChatLocked && item.connectionsCount === 0) return false;
-    } else if (effectiveTag !== 'all') {
-      if (!item.meta.tags.includes(effectiveTag)) return false;
-    }
-
-    if (!q) return true;
-    const noteStr = (item.meta.note || item.title || '').toLowerCase();
-    return (
-      item.name.toLowerCase().includes(q) ||
-      noteStr.includes(q) ||
-      item.meta.tags.some((t) => t.toLowerCase().includes(q)) ||
-      item.vState.variants.some(
-        (v) =>
-          v.name.toLowerCase().includes(q) ||
-          v.boundCharacters.some((c) => c.toLowerCase().includes(q))
-      )
-    );
-  });
+  const filtered = filterPersonasList(enriched, effectiveTag, activeNameKey, state.searchQuery);
 
   // ==================== 左栏：人设库（列表模式 ⇄ 纯头像模式） ====================
   const createFormHtml = state.creatingPersona
@@ -256,74 +332,7 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
     `
     : '';
 
-  let rosterBodyHtml = '';
-  if (filtered.length === 0) {
-    rosterBodyHtml = `
-      <div class="phub-empty-box">
-        ${
-          snap.items.length === 0
-            ? '当前尚未创建独立头像人设，可点击上方「上传头像」或「+ 新建」创建，也可直接在右侧编辑当前人设与专属版本。'
-            : '没有匹配当前筛选标签或搜索词的人设。'
-        }
-      </div>
-    `;
-  } else if (viewMode === 'avatar') {
-    // 头像模式：正方形头像（右上角轻量化绑定角色数小角标）+ 单行名字 + 单行纯备注（无备注即留空）
-    rosterBodyHtml = `
-      <div class="phub-a-avatar-grid">
-        ${filtered
-          .map((p) => {
-            const tileSub = buildAvatarTileBasicInfo(p);
-            const fullTip = `${p.name} — ${buildCleanListSubtitle(p)}`;
-            const bindBadgeHtml =
-              p.connectionsCount > 0
-                ? `<span class="phub-a-bind-corner ${p.isBoundToCurrentChar ? 'is-current-char' : ''} phub-num" title="${escapeHtml(
-                    p.isBoundToCurrentChar
-                      ? `已绑定当前角色（共绑定 ${p.connectionsCount} 个角色）`
-                      : `已绑定 ${p.connectionsCount} 个角色`
-                  )}">${p.connectionsCount}</span>`
-                : '';
-            return `
-          <div class="phub-a-avatar-tile ${p.isActive ? 'is-active' : ''}" data-act="select-persona" data-id="${escapeHtml(p.avatarId)}" title="${escapeHtml(fullTip)}">
-            <div class="phub-a-tile-img-wrap ${p.isDefault ? 'is-default' : ''}">
-              <img class="phub-a-tile-img" src="${escapeHtml(p.thumbnailUrl)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.src='/img/user-default.png'" />
-              ${bindBadgeHtml}
-              <button type="button" class="phub-a-mobile-more is-tile" data-act="open-mobile-sheet" data-id="${escapeHtml(p.avatarId)}" aria-label="人设操作">⋯</button>
-            </div>
-            <div class="phub-a-tile-name">${escapeHtml(p.name)}</div>
-            <div class="phub-a-tile-sub">${tileSub ? escapeHtml(tileSub) : ''}</div>
-          </div>
-        `;
-          })
-          .join('')}
-      </div>
-    `;
-  } else {
-    // 列表格式：头像 + 单行名字 + 单行精简备注/状态（零正文堆砌，零竖排折字）
-    rosterBodyHtml = `
-      <div class="phub-a-list-grid">
-        ${filtered
-          .map((p) => {
-            const rightStat = buildCleanRightStatus(p);
-            const subLine = buildCleanListSubtitle(p);
-            return `
-              <div class="phub-a-list-card ${p.isActive ? 'is-active' : ''}" data-act="select-persona" data-id="${escapeHtml(p.avatarId)}">
-                <img class="phub-a-list-ava ${p.isDefault ? 'is-default' : ''}" src="${escapeHtml(p.thumbnailUrl)}" alt="${escapeHtml(p.name)}" loading="lazy" onerror="this.src='/img/user-default.png'" />
-                <div class="phub-a-list-info">
-                  <div class="phub-a-list-top">
-                    <span class="phub-a-list-name">${escapeHtml(p.name)}</span>
-                    ${rightStat ? `<span class="phub-a-list-stat">${escapeHtml(rightStat)}</span>` : ''}
-                  </div>
-                  <div class="phub-a-list-sub">${escapeHtml(subLine)}</div>
-                </div>
-                <button type="button" class="phub-a-mobile-more" data-act="open-mobile-sheet" data-id="${escapeHtml(p.avatarId)}" aria-label="更多操作">⋯</button>
-              </div>
-            `;
-          })
-          .join('')}
-      </div>
-    `;
-  }
+  const rosterBodyHtml = buildPersonasRosterHtml(filtered, snap.items.length, viewMode);
 
   const filterTabDefs = [
     { key: 'all', html: `全部 <span class="phub-num">${snap.items.length}</span>` },
@@ -535,7 +544,7 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
         <div class="phub-st-card">
           <div class="phub-st-head">
             <div class="phub-a-ava-box ${activeItem.isDefault ? 'is-default' : ''}" data-act="change-current-avatar" title="点击更换当前人设头像（支持酒馆原生裁切）">
-              <img class="phub-a-console-ava" src="${escapeHtml(activeItem.thumbnailUrl)}" alt="${escapeHtml(activeItem.name)}" onerror="this.src='/img/user-default.png'" />
+              <img class="phub-a-console-ava" src="${escapeHtml(activeItem.thumbnailUrl)}" alt="${escapeHtml(activeItem.name)}" decoding="async" onerror="this.src='/img/user-default.png'" />
               <span class="phub-ava-cam-dot" aria-hidden="true">${INLINE_CAM_SVG}</span>
             </div>
 
@@ -672,7 +681,7 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
         <div class="phub-m-sheet" data-stop-sheet="1">
           <div class="phub-m-sheet-handle"></div>
           <div class="phub-m-sheet-head">
-            <img class="phub-a-list-ava ${sheetTarget.isDefault ? 'is-default' : ''}" src="${escapeHtml(sheetTarget.thumbnailUrl)}" alt="" onerror="this.src='/img/user-default.png'" />
+            <img class="phub-a-list-ava ${sheetTarget.isDefault ? 'is-default' : ''}" src="${escapeHtml(sheetTarget.thumbnailUrl)}" alt="" decoding="async" onerror="this.src='/img/user-default.png'" />
             <div class="phub-a-list-info">
               <div class="phub-a-list-name">${escapeHtml(sheetTarget.name)}</div>
               <div class="phub-a-list-sub">${escapeHtml(buildCleanListSubtitle(sheetTarget))}</div>
@@ -721,7 +730,13 @@ export function renderPersonasStudioTab(bodyEl, ctxHooks) {
     ${mobileSheetHtml}
   `;
 
-  bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks);
+  bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks, {
+    enriched,
+    effectiveTag,
+    activeNameKey,
+    totalSnapCount: snap.items.length,
+    viewMode,
+  });
 }
 
 /**
@@ -949,13 +964,15 @@ function openMaximizedDescriptionEditor({
   const overlay = document.createElement('div');
   overlay.id = 'phub-desc-zoom-overlay';
   overlay.className = 'phub-modal-overlay phub-desc-zoom-overlay';
-  applyAdaptiveThemeVars(overlay, getSettings().ui);
+  const uiCfg = getSettings().ui || {};
+  overlay.dataset.perf = uiCfg.highPerfMode !== false ? '1' : '0';
+  applyAdaptiveThemeVars(overlay, uiCfg);
 
   overlay.innerHTML = `
     <div class="phub-modal-dialog phub-desc-zoom-dialog" role="dialog" aria-modal="true" aria-label="放大编辑人设设定">
       <div class="phub-modal-header phub-desc-zoom-head">
         <div class="phub-desc-zoom-id">
-          <img class="phub-a-list-ava ${activeItem.isDefault ? 'is-default' : ''}" src="${escapeHtml(activeItem.thumbnailUrl)}" alt="" onerror="this.src='/img/user-default.png'" />
+          <img class="phub-a-list-ava ${activeItem.isDefault ? 'is-default' : ''}" src="${escapeHtml(activeItem.thumbnailUrl)}" alt="" decoding="async" onerror="this.src='/img/user-default.png'" />
           <div class="phub-desc-zoom-titles">
             <div class="phub-desc-zoom-name">${escapeHtml(activeItem.name)}</div>
             <div class="phub-desc-zoom-sub">${subtitleHtml}</div>
@@ -1011,6 +1028,7 @@ function openMaximizedDescriptionEditor({
   }
 
   const closeZoom = () => {
+    flushPendingPersonaEdits();
     window.removeEventListener('keydown', onEscKey, true);
     overlay.remove();
     if (sourceTextarea && sourceTextarea.isConnected) {
@@ -1035,7 +1053,7 @@ function openMaximizedDescriptionEditor({
   });
 }
 
-function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
+function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks, rosterCtx) {
   const {
     state,
     persistWeaverDraftState,
@@ -1047,41 +1065,91 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
 
   const rerender = () => renderPersonasStudioTab(bodyEl, ctxHooks);
 
-  // 搜索输入保持光标不丢失
+  const handleSelectPersonaById = async (id) => {
+    if (!id) return;
+    flushPendingPersonaEdits();
+    if (id === activeItem.avatarId) {
+      if (typeof window !== 'undefined' && window.innerWidth <= 760) {
+        state.mobilePersonasSub = 'current';
+        fullRender();
+      }
+      return;
+    }
+    state.renamingAvatarId = '';
+    state.editingNoteAvatarId = '';
+    state.editingTagsAvatarId = '';
+    state.editingMetaAvatarId = '';
+    state.confirmDeleteAvatarId = '';
+    await selectNativePersona(id);
+    setTimeout(() => {
+      syncPersonaVariantsWithContext('persona-selected');
+      fullRender();
+    }, 70);
+  };
+
+  // 搜索输入：120ms 防抖 + 仅原地局部更新左侧列表容器（不销毁输入框，完美兼容中文拼音输入法零闪断）
   const searchIn = bodyEl.querySelector('#phub-persona-search');
+  const updateRosterInPlace = () => {
+    if (!rosterCtx || !bodyEl.isConnected) return;
+    const nextFiltered = filterPersonasList(
+      rosterCtx.enriched,
+      rosterCtx.effectiveTag,
+      rosterCtx.activeNameKey,
+      state.searchQuery
+    );
+    const rosterScrollEl = bodyEl.querySelector('.phub-a-roster-scroll');
+    const countEl = bodyEl.querySelector('.phub-a-count');
+    if (countEl) {
+      countEl.textContent = `${nextFiltered.length} 项`;
+    }
+    if (rosterScrollEl) {
+      rosterScrollEl.innerHTML = buildPersonasRosterHtml(
+        nextFiltered,
+        rosterCtx.totalSnapCount,
+        rosterCtx.viewMode
+      );
+      rosterScrollEl.querySelectorAll('[data-act="select-persona"]').forEach((card) => {
+        card.addEventListener('click', () => {
+          handleSelectPersonaById(card.getAttribute('data-id') || '');
+        });
+      });
+      rosterScrollEl.querySelectorAll('[data-act="open-mobile-sheet"]').forEach((moreBtn) => {
+        moreBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          state.mobileSheetAvatarId = moreBtn.getAttribute('data-id') || '';
+          rerender();
+        });
+      });
+    }
+  };
+
   searchIn?.addEventListener('input', (e) => {
     state.searchQuery = e.target.value;
-    rerender();
-    const next = bodyEl.querySelector('#phub-persona-search');
-    if (next) {
-      next.focus();
-      next.setSelectionRange(state.searchQuery.length, state.searchQuery.length);
-    }
+    clearTimeout(personaSearchTimer);
+    personaSearchTimer = setTimeout(() => {
+      updateRosterInPlace();
+    }, 120);
   });
 
-  // 实时同步当前人设正文编辑区（自动分流写入当前激活的专属覆盖版或默认通用原版）
+  // 实时同步当前人设正文编辑区（立即同步内存与原生值，220ms 防抖触发分词与持久化保存，失焦即刻落盘）
   const liveTa = bodyEl.querySelector('#phub-live-persona-desc');
   liveTa?.addEventListener('input', (e) => {
     const newText = e.target.value;
-    const snap = getNativePersonasSnapshot();
-    const vState = resolvePersonaVariantState(activeItem.avatarId, snap);
-
-    if (vState.mode === 'variant' && vState.activeVariant) {
-      const meta = getPersonaMeta(actKey);
-      const targetVar = meta.variants.find((v) => v.id === vState.activeVariant.id);
-      if (targetVar) {
-        targetVar.description = newText;
-        targetVar.updatedAt = Date.now();
-      }
-      writeActivePersonaDescription(newText, activeItem.avatarId);
-    } else {
-      updateUniversalBaseDescription(newText, activeItem.avatarId);
-    }
+    const vState = activeItem.vState;
+    scheduleLivePersonaDescriptionSync({
+      description: newText,
+      avatarId: activeItem.avatarId,
+      mode: vState.mode,
+      variantId: vState.activeVariant?.id || '',
+    });
 
     const statEl = bodyEl.querySelector('#phub-live-desc-stat');
     if (statEl) {
       statEl.textContent = `${newText.length} 字`;
     }
+  });
+  liveTa?.addEventListener('blur', () => {
+    flushPendingPersonaEdits();
   });
 
   // 新建表单草稿绑定
@@ -1238,15 +1306,36 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
   bodyEl.querySelector('#phub-var-manual-char')?.addEventListener('input', (e) => {
     state.manualCharInput = e.target.value;
   });
-  bodyEl.querySelector('#phub-var-char-search')?.addEventListener('input', (e) => {
-    state.variantCharSearch = e.target.value;
-    rerender();
-    const next = bodyEl.querySelector('#phub-var-char-search');
-    if (next) {
-      next.focus();
-      next.setSelectionRange(state.variantCharSearch.length, state.variantCharSearch.length);
-    }
-  });
+  const varCharSearchIn = bodyEl.querySelector('#phub-var-char-search');
+  if (varCharSearchIn) {
+    let isVarCharComposing = false;
+    const runVarCharFilter = () => {
+      clearTimeout(varCharSearchTimer);
+      varCharSearchTimer = setTimeout(() => {
+        if (!bodyEl.isConnected) return;
+        rerender();
+        const next = bodyEl.querySelector('#phub-var-char-search');
+        if (next) {
+          next.focus();
+          next.setSelectionRange(state.variantCharSearch.length, state.variantCharSearch.length);
+        }
+      }, 140);
+    };
+    varCharSearchIn.addEventListener('compositionstart', () => {
+      isVarCharComposing = true;
+    });
+    varCharSearchIn.addEventListener('compositionend', (e) => {
+      isVarCharComposing = false;
+      state.variantCharSearch = e.target.value;
+      runVarCharFilter();
+    });
+    varCharSearchIn.addEventListener('input', (e) => {
+      state.variantCharSearch = e.target.value;
+      if (!isVarCharComposing) {
+        runVarCharFilter();
+      }
+    });
+  }
 
   bodyEl.querySelectorAll('[data-vact="toggle-variant-enabled"]').forEach((chk) => {
     chk.addEventListener('change', () => {
@@ -1488,25 +1577,7 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
       }
 
       if (act === 'select-persona') {
-        const id = el.getAttribute('data-id') || '';
-        if (!id) return;
-        if (id === activeItem.avatarId) {
-          if (typeof window !== 'undefined' && window.innerWidth <= 760) {
-            state.mobilePersonasSub = 'current';
-            fullRender();
-          }
-          return;
-        }
-        state.renamingAvatarId = '';
-        state.editingNoteAvatarId = '';
-        state.editingTagsAvatarId = '';
-        state.editingMetaAvatarId = '';
-        state.confirmDeleteAvatarId = '';
-        await selectNativePersona(id);
-        setTimeout(() => {
-          syncPersonaVariantsWithContext('persona-selected');
-          fullRender();
-        }, 70);
+        await handleSelectPersonaById(el.getAttribute('data-id') || '');
         return;
       }
 
@@ -1699,19 +1770,12 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
           initialValue: curVal,
           sourceTextarea: srcTa,
           onInputSync: (newText) => {
-            const latestSnap = getNativePersonasSnapshot();
-            const latestVs = resolvePersonaVariantState(activeItem.avatarId, latestSnap);
-            if (latestVs.mode === 'variant' && latestVs.activeVariant) {
-              const meta = getPersonaMeta(actKey);
-              const targetVar = meta.variants.find((v) => v.id === latestVs.activeVariant.id);
-              if (targetVar) {
-                targetVar.description = newText;
-                targetVar.updatedAt = Date.now();
-              }
-              writeActivePersonaDescription(newText, activeItem.avatarId);
-            } else {
-              updateUniversalBaseDescription(newText, activeItem.avatarId);
-            }
+            scheduleLivePersonaDescriptionSync({
+              description: newText,
+              avatarId: activeItem.avatarId,
+              mode: vsNow.mode,
+              variantId: vsNow.activeVariant?.id || '',
+            });
             if (srcTa && srcTa.isConnected) {
               srcTa.value = newText;
             }
@@ -1719,6 +1783,7 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
             if (statEl) statEl.textContent = `${newText.length} 字`;
           },
           onSendToWeaver: (latestVal) => {
+            flushPendingPersonaEdits();
             state.tab = 'weaver';
             state.weaverMode = 'refine';
             state.weaverBaseForDiff = latestVal;
@@ -1732,6 +1797,7 @@ function bindPersonasStudioEvents(bodyEl, activeItem, ctxHooks) {
       }
 
       if (act === 'send-current-to-weaver') {
+        flushPendingPersonaEdits();
         const currentText =
           bodyEl.querySelector('#phub-live-persona-desc')?.value ??
           activeItem.vState.effectiveText ??

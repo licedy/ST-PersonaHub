@@ -79,4 +79,19 @@ for (const file of jsFiles) {
   }
 }
 
-console.log(`[check:OK] Version v${vPkg} synchronized across all 4 files; ${jsFiles.length} JS modules syntax & import verified.`);
+// 5. Verify root style.css has no @import waterfall and stays synchronized with src/styles/*.css
+const styleParts = ['src/styles/base.css', 'src/styles/manager.css', 'src/styles/weaver.css', 'src/styles/tweaker.css'];
+const rootStyle = fs.readFileSync(path.join(rootDir, 'style.css'), 'utf8');
+const rootStyleNoComments = rootStyle.replace(/\/\*[\s\S]*?\*\//g, '');
+if (/@import\s+/i.test(rootStyleNoComments)) {
+  fail('Root style.css still contains @import statements. Concatenate src/styles/*.css to avoid serial CSS waterfall.');
+}
+const expectedStyle =
+  '/* Persona Hub (st-persona-hub) 合并直出样式表（消除 @import 串行网络瀑布，模块化源文件位于 src/styles/*.css） */\n\n' +
+  styleParts.map((p) => `/* === ${p} === */\n${fs.readFileSync(path.join(rootDir, p), 'utf8').trim()}`).join('\n\n') +
+  '\n';
+if (rootStyle !== expectedStyle) {
+  fail('Root style.css is out of sync with src/styles/*.css modules.');
+}
+
+console.log(`[check:OK] Version v${vPkg} synchronized across all 4 files; ${jsFiles.length} JS modules & merged style.css verified.`);

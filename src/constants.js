@@ -1,7 +1,7 @@
 export const PLUGIN_ID = 'st_persona_hub';
 export const PLUGIN_FOLDER_NAME = 'st-persona-hub';
 export const PLUGIN_DISPLAY_NAME = 'Persona Hub (User人设管家)';
-export const PLUGIN_VERSION = '0.1.14';
+export const PLUGIN_VERSION = '0.1.15';
 
 // 柏宝箱 (ST-BaiBai-Tools) / 柏宝书 (ST-BaiBai-Book) 共享副 API 渠道协议常量
 export const BAIBAI_SHARED_CHANNELS_KEY = 'baibai_api_channels';
@@ -11,6 +11,9 @@ export const BAIBAI_SHARED_SCHEMA_VERSION = 1;
 
 // 插件内部响应式状态通知事件（用于 0 刷新切换角色/聊天时同步所有面板与角标）
 export const PHUB_STATE_CHANGED_EVENT = 'st-persona-hub:state-changed';
+
+// AI 织梦机草稿箱独立本地存储键（与酒馆全局 settings.json 解耦，减轻全局保存体积）
+export const PHUB_LOCAL_DRAFTS_KEY = 'st_persona_hub_weaver_drafts_v1';
 
 export const DEFAULT_USER_YAML_TEMPLATE = `User_info:
   name: 

@@ -1,6 +1,7 @@
 import {
   PLUGIN_ID,
   PHUB_STATE_CHANGED_EVENT,
+  PHUB_LOCAL_DRAFTS_KEY,
   DEFAULT_USER_YAML_TEMPLATE,
 } from '../constants.js';
 import { getSTContext } from './tavern-adapter.js';
@@ -139,6 +140,7 @@ export function createDefaultSettings() {
       takeoverNativePanel: true, // 默认完整无损接管酒馆原生 #PersonaManagement 用户设定界面
       enhanceNativePanel: true,
       showTweakerDrawer: true,
+      highPerfMode: true, // 默认开启高性能模式（关闭多层毛玻璃模糊滤镜以降低显卡合成负载）
     },
     personaMeta: {},
     variantChatOverrides: {},
@@ -225,18 +227,7 @@ export function normalizeSettings(raw) {
 
   const variantChatOverrides = normalizeVariantChatOverrides(s.variantChatOverrides);
 
-  const drafts = Array.isArray(weaverRaw.drafts)
-    ? weaverRaw.drafts
-        .filter((d) => d && typeof d === 'object' && typeof d.content === 'string')
-        .slice(0, 50)
-        .map((d) => ({
-          id: typeof d.id === 'string' && d.id ? d.id : generateUuid(),
-          title: typeof d.title === 'string' && d.title ? d.title : '未命名草稿',
-          content: d.content,
-          createdAt: typeof d.createdAt === 'number' ? d.createdAt : Date.now(),
-          charName: typeof d.charName === 'string' ? d.charName : '',
-        }))
-    : [];
+  const drafts = normalizeDraftList(weaverRaw.drafts);
 
   const rawOpacity = Number(uiRaw.modalOpacity);
   const modalOpacity = Number.isFinite(rawOpacity)
@@ -302,6 +293,7 @@ export function normalizeSettings(raw) {
       takeoverNativePanel: uiRaw.takeoverNativePanel !== false,
       enhanceNativePanel: uiRaw.enhanceNativePanel !== false,
       showTweakerDrawer: uiRaw.showTweakerDrawer !== false,
+      highPerfMode: uiRaw.highPerfMode !== false,
     },
     personaMeta,
     variantChatOverrides,
@@ -347,14 +339,104 @@ export function normalizeSettings(raw) {
   };
 }
 
+function normalizeDraftList(rawDrafts) {
+  if (!Array.isArray(rawDrafts)) return [];
+  return rawDrafts
+    .filter((d) => d && typeof d === 'object' && typeof d.content === 'string')
+    .slice(0, 50)
+    .map((d) => ({
+      id: typeof d.id === 'string' && d.id ? d.id : generateUuid(),
+      title: typeof d.title === 'string' && d.title ? d.title : '未命名草稿',
+      content: d.content,
+      createdAt: typeof d.createdAt === 'number' ? d.createdAt : Date.now(),
+      charName: typeof d.charName === 'string' ? d.charName : '',
+    }));
+}
+
+function readLocalDrafts() {
+  try {
+    if (typeof globalThis.localStorage === 'undefined') return [];
+    const raw = globalThis.localStorage.getItem(PHUB_LOCAL_DRAFTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return normalizeDraftList(parsed);
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalDrafts(drafts) {
+  try {
+    if (typeof globalThis.localStorage === 'undefined') return;
+    const clean = normalizeDraftList(drafts);
+    globalThis.localStorage.setItem(PHUB_LOCAL_DRAFTS_KEY, JSON.stringify(clean));
+  } catch {
+    // 隐私模式或配额受限时保留内存草稿，不阻断主流程
+  }
+}
+
+function mergeDraftLists(primaryList, secondaryList) {
+  const merged = [];
+  const seenKeys = new Set();
+  for (const item of [...normalizeDraftList(primaryList), ...normalizeDraftList(secondaryList)]) {
+    const dedupKey = item.id || `${item.createdAt}::${item.title}`;
+    if (seenKeys.has(dedupKey)) continue;
+    seenKeys.add(dedupKey);
+    merged.push(item);
+  }
+  merged.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return merged.slice(0, 50);
+}
+
+/**
+ * 构建写入酒馆全局 extensionSettings 的精简对象：
+ * 剥离大容量 weaver.drafts（改存 localStorage），并避免每次保存都做整树 JSON 序列化深拷贝。
+ */
+function buildSlimExtensionPayload(settings) {
+  return {
+    schemaVersion: settings.schemaVersion,
+    api: settings.api,
+    ui: settings.ui,
+    personaMeta: settings.personaMeta,
+    variantChatOverrides: settings.variantChatOverrides,
+    weaver: {
+      ...settings.weaver,
+      drafts: [],
+    },
+    tweaker: settings.tweaker,
+  };
+}
+
 let cachedSettings = createDefaultSettings();
 
 export function initStorage() {
+  const localDrafts = readLocalDrafts();
   const ctx = getSTContext();
   if (ctx?.extensionSettings) {
-    cachedSettings = normalizeSettings(ctx.extensionSettings[PLUGIN_ID]);
-    ctx.extensionSettings[PLUGIN_ID] = deepClone(cachedSettings);
-    ctx.saveSettingsDebounced?.();
+    const rawExt = ctx.extensionSettings[PLUGIN_ID];
+    const isFirstInit = !rawExt || typeof rawExt !== 'object';
+    const hadLegacyTemplate =
+      typeof rawExt?.weaver?.template === 'string' &&
+      isLegacyDefaultTemplate(rawExt.weaver.template);
+    const legacyExtDrafts = Array.isArray(rawExt?.weaver?.drafts) ? rawExt.weaver.drafts : [];
+    const hadLegacyDrafts = legacyExtDrafts.length > 0;
+
+    cachedSettings = normalizeSettings(rawExt);
+    const combinedDrafts = mergeDraftLists(localDrafts, cachedSettings.weaver.drafts);
+    cachedSettings.weaver.drafts = combinedDrafts;
+
+    if (hadLegacyDrafts) {
+      writeLocalDrafts(combinedDrafts);
+    }
+
+    ctx.extensionSettings[PLUGIN_ID] = buildSlimExtensionPayload(cachedSettings);
+
+    // 仅在首次初始化或发生旧数据结构迁移（如剥离旧版 settings.json 草稿）时才写盘，消除启动期无意义请求风暴
+    if (isFirstInit || hadLegacyTemplate || hadLegacyDrafts) {
+      ctx.saveSettingsDebounced?.();
+    }
+  } else {
+    cachedSettings.weaver.drafts = localDrafts;
   }
   return cachedSettings;
 }
@@ -363,13 +445,16 @@ export function getSettings() {
   return cachedSettings;
 }
 
-export function saveSettings(reason = 'update') {
-  const ctx = getSTContext();
-  if (ctx?.extensionSettings) {
-    ctx.extensionSettings[PLUGIN_ID] = deepClone(cachedSettings);
-    ctx.saveSettingsDebounced?.();
+export function saveSettings(reason = 'update', options = {}) {
+  const { skipHostSave = false, silent = false } = options || {};
+  if (!skipHostSave) {
+    const ctx = getSTContext();
+    if (ctx?.extensionSettings) {
+      ctx.extensionSettings[PLUGIN_ID] = buildSlimExtensionPayload(cachedSettings);
+      ctx.saveSettingsDebounced?.();
+    }
   }
-  if (typeof window !== 'undefined') {
+  if (!silent && typeof window !== 'undefined') {
     window.dispatchEvent(
       new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason } })
     );
@@ -460,13 +545,42 @@ export function addWeaverDraft(title, content, charName = '') {
   if (cachedSettings.weaver.drafts.length > 50) {
     cachedSettings.weaver.drafts.length = 50;
   }
-  saveSettings('weaver-draft');
+  writeLocalDrafts(cachedSettings.weaver.drafts);
+  saveSettings('weaver-draft', { skipHostSave: true });
   return draft;
 }
 
 export function removeWeaverDraft(draftId) {
   cachedSettings.weaver.drafts = cachedSettings.weaver.drafts.filter((d) => d.id !== draftId);
-  saveSettings('weaver-draft');
+  writeLocalDrafts(cachedSettings.weaver.drafts);
+  saveSettings('weaver-draft', { skipHostSave: true });
+}
+
+/**
+ * 导出包含独立本地草稿箱在内的完整插件配置备份对象
+ */
+export function exportFullPluginBackup() {
+  return deepClone({
+    ...cachedSettings,
+    weaver: {
+      ...cachedSettings.weaver,
+      drafts: normalizeDraftList(cachedSettings.weaver.drafts),
+    },
+  });
+}
+
+/**
+ * 导入完整插件配置备份，并将备份中的草稿同步恢复至独立本地存储
+ */
+export function restoreFullPluginBackup(rawInput) {
+  const normalized = normalizeSettings(rawInput);
+  const incomingDrafts = normalizeDraftList(rawInput?.weaver?.drafts);
+  const mergedDrafts = mergeDraftLists(incomingDrafts, readLocalDrafts());
+  normalized.weaver.drafts = mergedDrafts;
+  writeLocalDrafts(mergedDrafts);
+  cachedSettings = normalized;
+  saveSettings('backup-imported');
+  return cachedSettings;
 }
 
 /**

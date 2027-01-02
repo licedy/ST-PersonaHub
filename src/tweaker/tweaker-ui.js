@@ -949,7 +949,18 @@ export function mountNativeInlineTweakerDrawer(onOpenModalTab) {
   wrapper.id = 'phub-inline-tweaker-drawer';
   wrapper.className = 'inline-drawer phub-inline-drawer';
 
-  function updateDrawerContent() {
+  function updateDrawerContent(force = false) {
+    if (!wrapper.isConnected) return;
+    if (!force) {
+      const hostDrawer = document.getElementById('PersonaManagement');
+      if (
+        hostDrawer &&
+        (hostDrawer.classList.contains('closedDrawer') ||
+          hostDrawer.classList.contains('phub-drawer-takeover'))
+      ) {
+        return;
+      }
+    }
     const settings = getSettings();
     const charName = getCurrentCharacterName();
     const charCount = countEnabledPatches(getBindingReadonly('character'), settings.tweaker.library);
@@ -996,6 +1007,7 @@ export function mountNativeInlineTweakerDrawer(onOpenModalTab) {
     onOpenModalTab('tweaker', 'ai-gen');
   });
 
-  updateDrawerContent();
-  window.addEventListener(PHUB_STATE_CHANGED_EVENT, updateDrawerContent);
+  wrapper._phubRefresh = () => updateDrawerContent(true);
+  updateDrawerContent(false);
+  window.addEventListener(PHUB_STATE_CHANGED_EVENT, () => updateDrawerContent(false));
 }

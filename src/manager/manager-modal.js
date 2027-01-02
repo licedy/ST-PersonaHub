@@ -28,8 +28,8 @@ import {
   addWeaverDraft,
   removeWeaverDraft,
   normalizePersonaVariant,
-  normalizeSettings,
-  deepClone,
+  exportFullPluginBackup,
+  restoreFullPluginBackup,
 } from '../core/storage.js';
 import {
   getSharedChannels,
@@ -69,9 +69,10 @@ import {
   resolvePersonaVariantState,
   updateUniversalBaseDescription,
   saveForCurrentCharacterVariant,
+  flushPendingPersonaEdits,
 } from './persona-variants.js';
 import { renderPersonasStudioTab } from './personas-tab.js';
-import { applyAdaptiveThemeVars } from '../core/theme-sync.js';
+import { applyAdaptiveThemeVars, invalidateAdaptiveThemeCache } from '../core/theme-sync.js';
 
 let activeModalEl = null;
 let activeModalHooks = null;
@@ -526,8 +527,49 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
 
   let tweakerInstance = null;
   let destroyed = false;
+  let pendingInlineRefresh = false;
+  let streamRafId = 0;
+  let latestStreamText = null;
+
+  function cancelPendingStreamFrame() {
+    if (streamRafId) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(streamRafId);
+      } else {
+        clearTimeout(streamRafId);
+      }
+      streamRafId = 0;
+    }
+    latestStreamText = null;
+  }
+
+  function flushStreamFrame() {
+    streamRafId = 0;
+    const text = latestStreamText;
+    latestStreamText = null;
+    if (text === null || destroyed || !hostEl.isConnected || state.tab !== 'weaver') return;
+    if (mode === 'inline' && !isInlineWorkspaceVisible()) return;
+    const ta = hostEl.querySelector('#phub-weaver-output');
+    if (ta) {
+      ta.value = text;
+      ta.scrollTop = ta.scrollHeight;
+    }
+    const cnt = hostEl.querySelector('#phub-weaver-charcount');
+    if (cnt) cnt.textContent = ` · ${text.length} 字`;
+  }
+
+  function syncCharacterContextIfChanged() {
+    const latestChar = getCurrentCharacterName();
+    if (latestChar !== state.lastSeenCharKey) {
+      state.lastSeenCharKey = latestChar;
+      state.boundWorldBooks = getContextBoundWorldBooks();
+      const { activeSwipeIndex } = getCharacterGreetingsList();
+      getSettings().weaver.selectedGreetingIdx = activeSwipeIndex;
+    }
+  }
 
   function syncDomInputsBeforeUnmount() {
+    flushPendingPersonaEdits();
     if (!hostEl || !hostEl.isConnected) return;
 
     const newNameIn = hostEl.querySelector('#phub-new-persona-name');
@@ -644,8 +686,10 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
 
   function render() {
     if (destroyed || !hostEl.isConnected) return;
+    pendingInlineRefresh = false;
     const curSettings = getSettings();
     hostEl.dataset.theme = curSettings.ui.theme || 'st';
+    hostEl.dataset.perf = curSettings.ui.highPerfMode !== false ? '1' : '0';
     applyAdaptiveThemeVars(hostEl, curSettings.ui);
 
     const snap = getNativePersonasSnapshot();
@@ -811,9 +855,21 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
   function handleExternalStateChange(e) {
     if (destroyed || !hostEl.isConnected) return;
     const reason = e?.detail?.reason;
+
+    // 性能优化：当内嵌工作台随 #PersonaManagement 抽屉处于折叠隐藏态时，
+    // 后台切聊天/切角色/状态广播仅标记 dirty，绝不在后台白白重绘整套不可见 DOM！
+    if (mode === 'inline' && !isInlineWorkspaceVisible()) {
+      if (reason === 'chat-changed' || reason === 'variant-avatar-switched') {
+        state.lastSeenCharKey = '__needs_resync__';
+      }
+      pendingInlineRefresh = true;
+      return;
+    }
+
     if ((reason === 'shared-channels-sync' || reason === 'takeover-toggled') && state.tab === 'settings') {
       if (mode === 'modal') render();
     } else if (reason === 'chat-changed' || reason === 'variant-avatar-switched') {
+      state.lastSeenCharKey = getCurrentCharacterName();
       state.boundWorldBooks = getContextBoundWorldBooks();
       const { activeSwipeIndex } = getCharacterGreetingsList();
       getSettings().weaver.selectedGreetingIdx = activeSwipeIndex;
@@ -847,6 +903,7 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
     const overlay = document.createElement('div');
     overlay.className = 'phub-modal-overlay phub-desc-zoom-overlay';
     overlay.dataset.theme = curSettings.ui.theme || 'st';
+    overlay.dataset.perf = curSettings.ui.highPerfMode !== false ? '1' : '0';
     applyAdaptiveThemeVars(overlay, {
       ...curSettings.ui,
       modalOpacity: Math.max(98, Number(curSettings.ui.modalOpacity ?? 96)),
@@ -1809,6 +1866,10 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
               <input type="checkbox" id="phub-ui-takeover-native" ${curSettings.ui.takeoverNativePanel ? 'checked' : ''} />
               <span class="phub-wv-check-txt"><strong>接管酒馆原生「用户设定」界面</strong><span class="phub-wv-sub"> · 关闭后恢复原生面板</span></span>
             </label>
+            <label class="phub-wv-check">
+              <input type="checkbox" id="phub-ui-high-perf" ${curSettings.ui.highPerfMode !== false ? 'checked' : ''} />
+              <span class="phub-wv-check-txt"><strong>高性能模式（关闭毛玻璃模糊特效）</strong><span class="phub-wv-sub"> · 降低显卡负载，提升滚动与打字流畅度</span></span>
+            </label>
             <div class="phub-field-row">
               <div class="phub-field">
                 <label>工作台配色主题</label>
@@ -1887,8 +1948,15 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
       }
     });
 
+    bodyEl.querySelector('#phub-ui-high-perf')?.addEventListener('change', (e) => {
+      curSettings.ui.highPerfMode = Boolean(e.target.checked);
+      hostEl.dataset.perf = curSettings.ui.highPerfMode ? '1' : '0';
+      saveSettings('ui-high-perf');
+    });
+
     bodyEl.querySelector('#phub-ui-theme')?.addEventListener('change', (e) => {
       curSettings.ui.theme = e.target.value;
+      invalidateAdaptiveThemeCache();
       saveSettings('ui-theme');
       render();
     });
@@ -1898,6 +1966,7 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
       curSettings.ui.modalOpacity = val;
       const label = bodyEl.querySelector('#phub-opacity-val');
       if (label) label.textContent = `${val}%`;
+      invalidateAdaptiveThemeCache();
       applyAdaptiveThemeVars(hostEl, curSettings.ui);
     });
 
@@ -1921,12 +1990,11 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
       try {
         const text = await file.text();
         const parsed = JSON.parse(text);
-        const normalized = normalizeSettings(parsed);
-        Object.assign(curSettings, deepClone(normalized));
-        saveSettings('full-backup-restored');
-        notify('success', '全量备份配置已恢复');
+        restoreFullPluginBackup(parsed);
+        invalidateAdaptiveThemeCache();
+        notify('success', '全量备份配置（含历史草稿）已恢复');
         window.dispatchEvent(
-          new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'takeover-toggled' } })
+          new CustomEvent(PHUB_STATE_CHANGED_EVENT, { detail: { reason: 'full-backup-restored' } })
         );
         render();
       } catch (err) {
@@ -2096,7 +2164,7 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
             render();
           }
         } else if (action === 'export-all-backup') {
-          const blob = new Blob([JSON.stringify(getSettings(), null, 2)], {
+          const blob = new Blob([JSON.stringify(exportFullPluginBackup(), null, 2)], {
             type: 'application/json',
           });
           const url = URL.createObjectURL(blob);
@@ -2121,12 +2189,22 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
   const hooks = {
     onFullRender: () => {
       if (!destroyed && hostEl.isConnected) {
+        cancelPendingStreamFrame();
+        if (mode === 'inline' && !isInlineWorkspaceVisible()) {
+          pendingInlineRefresh = true;
+          return;
+        }
+        syncCharacterContextIfChanged();
         syncDomInputsBeforeUnmount();
         render();
       }
     },
     onSafeRefresh: () => {
       if (destroyed || !hostEl.isConnected) return;
+      if (mode === 'inline' && !isInlineWorkspaceVisible()) {
+        pendingInlineRefresh = true;
+        return;
+      }
       const activeEl = document.activeElement;
       const focusedInsideInput =
         activeEl &&
@@ -2134,7 +2212,8 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
         (activeEl.tagName === 'TEXTAREA' ||
           activeEl.tagName === 'INPUT' ||
           activeEl.tagName === 'SELECT');
-      if (focusedInsideInput) return;
+      if (focusedInsideInput && !pendingInlineRefresh) return;
+      syncCharacterContextIfChanged();
       render();
     },
     onRefreshWorldBooks: () => {
@@ -2144,19 +2223,22 @@ function createWorkspaceController(hostEl, { mode = 'inline', onClose = null } =
     },
     onStreamDelta: (fullText) => {
       if (destroyed || !hostEl.isConnected || state.tab !== 'weaver') return;
-      const ta = hostEl.querySelector('#phub-weaver-output');
-      if (ta) {
-        ta.value = fullText;
-        ta.scrollTop = ta.scrollHeight;
+      if (mode === 'inline' && !isInlineWorkspaceVisible()) return;
+      latestStreamText = fullText;
+      if (!streamRafId) {
+        if (typeof requestAnimationFrame === 'function') {
+          streamRafId = requestAnimationFrame(flushStreamFrame);
+        } else {
+          streamRafId = setTimeout(flushStreamFrame, 16);
+        }
       }
-      const cnt = hostEl.querySelector('#phub-weaver-charcount');
-      if (cnt) cnt.textContent = ` · ${fullText.length} 字`;
     },
     unmount: () => {
       if (destroyed) return;
       destroyed = true;
+      cancelPendingStreamFrame();
       syncDomInputsBeforeUnmount();
-      saveSettings(`${mode}-unmount-autosave`);
+      saveSettings(`${mode}-unmount-autosave`, { silent: true });
       tweakerInstance?.unmount?.();
       tweakerInstance = null;
       window.removeEventListener(PHUB_STATE_CHANGED_EVENT, handleExternalStateChange);
@@ -2245,6 +2327,7 @@ export function openPersonaHubModal(initialTab = '', subOption = '', options = {
   const overlay = document.createElement('div');
   overlay.className = 'phub-modal-overlay';
   overlay.dataset.theme = settings.ui.theme || 'st';
+  overlay.dataset.perf = settings.ui.highPerfMode !== false ? '1' : '0';
   activeModalEl = overlay;
 
   overlay.addEventListener('mousedown', (e) => {

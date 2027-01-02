@@ -981,6 +981,8 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   background: var(--phub-editor-tint);
   cursor: pointer;
   min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
   transition: background 0.14s ease, border-color 0.14s ease;
 }
 
@@ -1063,6 +1065,8 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   background: var(--phub-editor-tint);
   cursor: pointer;
   min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 132px;
   transition: background 0.14s ease, border-color 0.14s ease;
 }
 
@@ -1103,9 +1107,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   height: 15px;
   padding: 0 4px;
   border-radius: 4px;
-  background: rgba(24, 20, 20, 0.38);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(24, 20, 20, 0.58);
   color: rgba(255, 255, 255, 0.94);
   font-size: 10px;
   font-weight: 600;
@@ -1117,8 +1119,8 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
 }
 
 .phub-a-bind-corner.is-current-char {
-  background: rgba(24, 20, 20, 0.48);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.36);
+  background: rgba(24, 20, 20, 0.68);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.38);
 }
 
 .phub-a-tile-name {
@@ -1222,8 +1224,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   width: 18px;
   height: 18px;
   border-radius: 999px;
-  background: rgba(24, 20, 22, 0.56);
-  backdrop-filter: blur(3px);
+  background: rgba(24, 20, 22, 0.66);
   color: rgba(255, 255, 255, 0.92);
   display: flex;
   align-items: center;
@@ -1974,8 +1975,7 @@ html body #PersonaManagement.phub-drawer-takeover > #phub-native-takeover-root {
   position: fixed;
   inset: 0;
   z-index: 32600;
-  background: rgba(8, 10, 16, 0.55);
-  backdrop-filter: blur(3px);
+  background: rgba(8, 10, 16, 0.62);
   display: flex;
   align-items: flex-end;
   justify-content: center;

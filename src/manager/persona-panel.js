@@ -52,9 +52,26 @@ let lastAvatarSignature = '';
 let lastDrawerOpenState = false;
 let remountTimer = null;
 let avatarRefreshTimer = null;
+let nativeSearchTimer = null;
 let resizeBoundsTimer = null;
 let windowResizeBound = false;
 let renderEnhancerBarFn = null;
+let refreshVariantBannerFn = null;
+
+function isNativeDrawerOpen() {
+  if (typeof document === 'undefined') return false;
+  const drawer = document.getElementById('PersonaManagement');
+  return Boolean(drawer && !drawer.classList.contains('closedDrawer'));
+}
+
+function isNativeFallbackVisible() {
+  if (typeof document === 'undefined') return false;
+  const drawer = document.getElementById('PersonaManagement');
+  if (!drawer || drawer.classList.contains('closedDrawer')) return false;
+  const settings = getSettings();
+  const shouldTakeover = Boolean(settings.ui.takeoverNativePanel) && !isTemporaryNativeFallback();
+  return !shouldTakeover;
+}
 
 function computeNativeAvatarSignature(avatarBlock) {
   if (!avatarBlock) return '';
@@ -207,9 +224,14 @@ export function syncNativeDrawerTakeover() {
     }
     takeoverRoot.style.display = '';
     setNativeDrawerChildrenHidden(drawer, true);
-    ensureWindowResizeBoundsListener();
-    syncNativeDrawerBounds(drawer, takeoverRoot);
-    mountInlinePersonaHubWorkspace(takeoverRoot);
+
+    // 启动性能优化：当 #PersonaManagement 处于收起状态（.closedDrawer）时，仅就位占位容器并隐藏原生节点，
+    // 延迟到用户首次点击展开抽屉时再执行尺寸测量与完整双栏工作台 DOM 挂载！
+    if (!drawer.classList.contains('closedDrawer')) {
+      ensureWindowResizeBoundsListener();
+      syncNativeDrawerBounds(drawer, takeoverRoot);
+      mountInlinePersonaHubWorkspace(takeoverRoot);
+    }
     return true;
   }
 
@@ -260,15 +282,20 @@ export function syncNativeDrawerTakeover() {
     returnBar.style.display = 'none';
   }
 
-  // 确保切回原生界面后，独立入口与原生面板轻量增强立即可见
-  renderEnhancerBarFn?.();
+  // 确保切回原生界面且抽屉处于打开状态时，独立入口与原生面板轻量增强立即可见
+  if (!drawer.classList.contains('closedDrawer')) {
+    renderEnhancerBarFn?.();
+    refreshVariantBannerFn?.();
+  }
   syncNativeTweakerDrawerVisibility();
   return false;
 }
 
 function syncNativeTweakerDrawerVisibility() {
   if (typeof document === 'undefined') return;
-  const drawerEl = document.getElementById('phub-native-tweaker-drawer');
+  const drawerEl =
+    document.getElementById('phub-inline-tweaker-drawer') ||
+    document.getElementById('phub-native-tweaker-drawer');
   if (!drawerEl) {
     if (getSettings().ui.showTweakerDrawer) {
       mountNativeInlineTweakerDrawer((tab, subTab) =>
@@ -277,7 +304,11 @@ function syncNativeTweakerDrawerVisibility() {
     }
     return;
   }
-  drawerEl.style.display = getSettings().ui.showTweakerDrawer ? '' : 'none';
+  const show = Boolean(getSettings().ui.showTweakerDrawer);
+  drawerEl.style.display = show ? '' : 'none';
+  if (show && isNativeFallbackVisible()) {
+    drawerEl._phubRefresh?.();
+  }
 }
 
 function resetNativeAvatarFilterEffects() {
@@ -448,8 +479,9 @@ export function mountNativeVariantStatusBanner() {
     descTextarea.insertAdjacentElement('beforebegin', banner);
   }
 
-  function refreshBanner() {
+  function refreshBanner(force = false) {
     if (!banner.isConnected) return;
+    if (!force && !isNativeFallbackVisible()) return;
     const snap = getNativePersonasSnapshot();
     const vState = resolvePersonaVariantState(snap.activeAvatar, snap);
     const totalVars = vState.variants.length;
@@ -550,10 +582,13 @@ export function mountNativeVariantStatusBanner() {
     });
   }
 
-  refreshBanner();
+  refreshVariantBannerFn = () => refreshBanner(true);
+  if (isNativeFallbackVisible()) {
+    refreshBanner(true);
+  }
   if (!banner.dataset.listenerBound) {
     banner.dataset.listenerBound = '1';
-    window.addEventListener(PHUB_STATE_CHANGED_EVENT, refreshBanner);
+    window.addEventListener(PHUB_STATE_CHANGED_EVENT, () => refreshBanner(false));
   }
 }
 
@@ -625,7 +660,10 @@ export function mountNativePersonaPanelEnhancer() {
     const input = bar.querySelector('.phub-native-search');
     input?.addEventListener('input', (e) => {
       nativeSearchText = e.target.value;
-      applyNativeAvatarFilter();
+      clearTimeout(nativeSearchTimer);
+      nativeSearchTimer = setTimeout(() => {
+        applyNativeAvatarFilter();
+      }, 120);
     });
 
     bar.querySelector('[data-act="toggle-compact"]')?.addEventListener('click', () => {
@@ -657,10 +695,19 @@ export function mountNativePersonaPanelEnhancer() {
   };
 
   avatarBlock.insertAdjacentElement('beforebegin', bar);
-  renderEnhancerBarFn();
+  if (isNativeFallbackVisible()) {
+    renderEnhancerBarFn();
+  } else {
+    renderBar();
+  }
 
   window.addEventListener(PHUB_STATE_CHANGED_EVENT, (ev) => {
     const reason = ev?.detail?.reason;
+    if (reason === 'ui-show-drawer') {
+      syncNativeTweakerDrawerVisibility();
+    }
+    // 接管开启或原生抽屉处于折叠隐藏态时跳过原生工具条与全量原生头像卡片 DOM 遍历
+    if (!isNativeFallbackVisible()) return;
     // 若用户正在原生搜索框里打字，避免因其他状态事件重绘冲掉光标
     if (
       document.activeElement &&
@@ -673,9 +720,6 @@ export function mountNativePersonaPanelEnhancer() {
     }
     renderBar();
     applyNativeAvatarFilter();
-    if (reason === 'ui-show-drawer') {
-      syncNativeTweakerDrawerVisibility();
-    }
   });
 }
 
@@ -774,19 +818,24 @@ function bindNativeAvatarListObserver() {
   if (!avatarBlock) return;
 
   avatarListObserverBound = true;
-  lastAvatarSignature = computeNativeAvatarSignature(avatarBlock);
+  lastAvatarSignature = '';
 
   const observer = new MutationObserver(() => {
-    const nextSig = computeNativeAvatarSignature(avatarBlock);
-    if (nextSig === lastAvatarSignature) return;
-    lastAvatarSignature = nextSig;
-
+    // 先将酒馆初始化或批量插卡时的连续 DOM 变更合并进防抖窗口，再计算一次签名，杜绝高频 querySelectorAll
     clearTimeout(avatarRefreshTimer);
     avatarRefreshTimer = setTimeout(() => {
+      const nextSig = computeNativeAvatarSignature(avatarBlock);
+      if (nextSig === lastAvatarSignature) return;
+      lastAvatarSignature = nextSig;
+
       bumpAvatarThumbnailCache();
-      refreshInlinePersonaHubWorkspace();
-      applyNativeAvatarFilter();
-    }, 120);
+      if (isNativeDrawerOpen()) {
+        refreshInlinePersonaHubWorkspace();
+      }
+      if (isNativeFallbackVisible()) {
+        applyNativeAvatarFilter();
+      }
+    }, 140);
   });
 
   observer.observe(avatarBlock, {
@@ -827,6 +876,8 @@ function bindNativeDrawerOpenObserver() {
         });
       } else {
         renderEnhancerBarFn?.();
+        refreshVariantBannerFn?.();
+        syncNativeTweakerDrawerVisibility();
       }
     }
   });
@@ -906,7 +957,8 @@ function bindPersonaPanelObserver() {
       bindNativeAvatarListObserver();
     }, 120);
   });
-  observer.observe(target, { childList: true, subtree: true });
+  // 仅监听 #PersonaManagement 直接子节点增删（移除 subtree: true，彻底消除工作台内部重绘触发的自监听循环）
+  observer.observe(target, { childList: true });
 }
 
 export function mountAllUiAnchors() {

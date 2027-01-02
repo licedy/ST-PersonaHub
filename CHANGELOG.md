@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.1.15] - 2027-01-02
+
+### 加载与运行全链路性能优化（100% 保留原有功能）
+* **启动与加载减负（`src/manager/persona-panel.js`、`src/tweaker/tweaker-ui.js`、`src/core/storage.js`、`style.css`）**：
+  * **抽屉首屏懒挂载**：酒馆启动且顶栏 `#PersonaManagement` 用户设定抽屉处于默认收起（`.closedDrawer`）状态时，跳过重型双栏工作台 DOM 构建、视口尺寸测量及内嵌微调抽屉渲染，直至用户首次点开抽屉时再按需挂载；接管模式激活或抽屉关闭期间同步跳过被隐藏原生工具栏、胶囊条与头像列表过滤的无意义 DOM 更新。
+  * **消除启动冗余写盘与整树深拷贝**：`initStorage()` 仅在首次建档或存在历史数据迁移时触发 `saveSettingsDebounced()`，消除每次刷新酒馆必写一次全局设置的问题；移除每次 `saveSettings` 时对整棵插件配置的 `JSON.parse(JSON.stringify(...))` 深拷贝。
+  * **消除 CSS `@import` 串行加载瀑布**：在完整保留 `src/styles/*.css` 模块化源码的同时，将 4 个样式模块直接合并输出至根级 `style.css`（并在 `preview/check.mjs` 中加入一致性校验），将样式加载从 5 次串行请求压缩为 1 次直出加载。
+* **AI 草稿箱独立存储瘦身（2A，`src/constants.js`、`src/core/storage.js`、`src/manager/manager-modal.js`）**：
+  * 将体量较大的 `weaver.drafts`（AI 生成/润色历史草稿箱）分离至浏览器独立 `localStorage`（`st_persona_hub_weaver_drafts_v1`），启动时自动无损合并迁移旧版 `extensionSettings.st_persona_hub.weaver.drafts` 并将宿主设置内的 `drafts` 置空，大幅减轻酒馆全局 `settings.json` 体积与多插件共存时的序列化保存负担。
+  * 顶栏与设置页的「导出插件配置 / 导入插件备份」升级为 `exportFullPluginBackup` / `restoreFullPluginBackup`，完整打包并恢复包含本地草稿箱在内的全部插件数据。
+* **后台事件静默、观察器收敛与跨插件风暴消除（`src/tweaker/prompt-hook.js`、`src/manager/persona-panel.js`、`src/manager/manager-modal.js`）**：
+  * **切断跨插件重绘风暴**：移除对酒馆全局 `SETTINGS_UPDATED` 事件的监听（此前任意其他插件保存设置都会连带触发本插件重算补丁与刷新 DOM）。
+  * **后台脏标记延迟渲染**：当内联接管面板处于收起不可见状态时，切换角色或聊天仅记录轻量脏标记（`pendingInlineRefresh`），不再在后台反复重建整个工作台 DOM，待下次展开抽屉时再一次性刷新。
+  * **收敛 `MutationObserver` 监听粒度**：将 `#PersonaManagement` 面板观察器从 `subtree: true` 收窄为直接子节点监听（`childList: true`），并对 `#user_avatar_block` 头像列表变动做 `140ms` 合并节流，消除打字与内部按钮点击时的高频回调。
+* **高频交互防抖、输入法保护、60fps 流式限流与算法加速（`src/manager/personas-tab.js`、`src/manager/persona-variants.js`、`src/manager/manager-modal.js`、`src/core/tavern-adapter.js`、`src/core/theme-sync.js`、`src/tweaker/patch-engine.js`）**：
+  * **搜索局部增量刷新与中文输入法保护**：人设库搜索框改为 `120ms` 防抖且仅局部替换 `.phub-a-roster-scroll` 与计数文本，不再整页重绘导致焦点丢失或打断中文拼音输入（IME Composition）；角色关联选择器搜索同步支持 `compositionstart` / `compositionend` 组合态保护。
+  * **实时编辑防抖写回与生成前强制刷盘**：主控台、放大编辑器及原生描述框打字时，内存与 `#persona_description.value` 保持即时更新，原生 `input`/`change` 事件派发与静默持久化收敛为 `180ms~220ms` 防抖，并在切卡或触发聊天生成拦截前自动调用 `flushPendingPersonaEdits()` 确保零丢字。
+  * **AI 流式输出 `requestAnimationFrame` 合并渲染**：将 SSE 流式生成的每个网络 chunk 合并至每帧最多刷新 1 次输出框与滚动位置，避免高速流式吐字阻塞主线程。
+  * **热点查询缓存与 LCS 公共前后缀裁剪**：人设列表渲染单次预取上下文避免 `O(N)` 重复查询；`getNativePersonasSnapshot` 增加 `40ms` 微缓存并在变更操作时精准失效；自适应主题取色 `applyAdaptiveThemeVars` 增加 `1500ms` 缓存消除每次切页签触发 4 次 `getComputedStyle` 强制回流；`computeLineDiff` 新增全文相等短路与公共首尾行裁剪，大幅缩小长人设微调时的 LCS 动态规划矩阵。
+* **高性能渲染模式与离屏卡片裁剪（1A + 3A，`src/styles/base.css`、`src/styles/manager.css`、`src/manager/manager-modal.js`、`src/manager/personas-tab.js`）**：
+  * 移除微型绑定角标（`.phub-a-bind-corner`）、头像相机圆点（`.phub-ava-cam-dot`）及双层遮罩上的碎片化 `backdrop-filter` 模糊合成层；在「设置 → 外观与原生面板接管」新增 **「高性能模式（关闭毛玻璃模糊特效）」** 开关（`ui.highPerfMode`，默认开启），开启时关闭弹窗与悬浮询问卡的 GPU 实时背景模糊，亦可随时手动切回毛玻璃视觉。
+  * 为人设库列表卡（`.phub-a-list-card`）与头像网格卡（`.phub-a-avatar-tile`）启用 `content-visibility: auto` 与 `contain-intrinsic-size`，并为头像图片统一补充 `decoding="async"`，人设较多时自动跳过屏幕外卡片的布局与绘制开销。
+
 ## [0.1.14] - 2026-12-29
 
 ### 手机端 AI 润色与设置页 UI 重构

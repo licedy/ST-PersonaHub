@@ -176,6 +176,22 @@ const CUSTOM_VAR_LIST = [
   '--phub-accent-bg',
 ];
 
+let cachedThemeResult = null;
+const THEME_CACHE_TTL_MS = 1500;
+
+export function invalidateAdaptiveThemeCache() {
+  cachedThemeResult = null;
+}
+
+function applyThemeVarsMap(targetEl, colorMode, varsMap) {
+  targetEl.dataset.theme = 'st';
+  targetEl.dataset.colorMode = colorMode;
+  const s = targetEl.style;
+  for (const [prop, val] of Object.entries(varsMap)) {
+    s.setProperty(prop, val);
+  }
+}
+
 /**
  * 为目标节点（弹窗容器或宿主根元素）计算并注入和谐同源的自适应 CSS 变量
  */
@@ -195,7 +211,16 @@ export function applyAdaptiveThemeVars(targetEl, uiSettings = {}) {
     return;
   }
 
-  targetEl.dataset.theme = 'st';
+  const now = Date.now();
+  if (
+    cachedThemeResult &&
+    cachedThemeResult.minAlpha === minAlpha &&
+    now - cachedThemeResult.ts < THEME_CACHE_TTL_MS
+  ) {
+    applyThemeVarsMap(targetEl, cachedThemeResult.colorMode, cachedThemeResult.vars);
+    return;
+  }
+
   const raw = readHostThemeRaw();
   const parsedText = parseCssColor(raw.bodyColor);
   const parsedBg = parseCssColor(raw.blurTint) || parseCssColor(raw.chatTint);
@@ -212,7 +237,7 @@ export function applyAdaptiveThemeVars(targetEl, uiSettings = {}) {
     isLight = getLuminance(parsedBg) > 0.55;
   }
 
-  targetEl.dataset.colorMode = isLight ? 'light' : 'dark';
+  const colorMode = isLight ? 'light' : 'dark';
 
   // 2. 计算带不透明度兜底的面板基底（保留原美化暖/冷色相，绝不偏紫或偏粉）
   const fallbackBase = isLight ? { r: 247, g: 245, b: 243 } : { r: 24, g: 26, b: 33 };
@@ -352,47 +377,31 @@ export function applyAdaptiveThemeVars(targetEl, uiSettings = {}) {
   const dashedAlpha = isLight ? 0.155 : 0.165;
   const sepAlpha = isLight ? 0.21 : 0.19;
 
-  const s = targetEl.style;
-  s.setProperty('--phub-bg', `rgba(${solidBg.r}, ${solidBg.g}, ${solidBg.b}, ${effectiveAlpha.toFixed(2)})`);
-  s.setProperty('--phub-text', `rgb(${textRgb.r}, ${textRgb.g}, ${textRgb.b})`);
-  s.setProperty('--phub-muted', `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, 0.64)`);
-  s.setProperty('--phub-subtle', `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, 0.45)`);
-  s.setProperty('--phub-surface', `rgba(${surfaceRgb.r}, ${surfaceRgb.g}, ${surfaceRgb.b}, 0.88)`);
-  s.setProperty('--phub-surface-hover', `rgba(${surfaceHoverRgb.r}, ${surfaceHoverRgb.g}, ${surfaceHoverRgb.b}, 0.92)`);
-  s.setProperty('--phub-header-bg', `rgba(${headerRgb.r}, ${headerRgb.g}, ${headerRgb.b}, 0.92)`);
-  s.setProperty('--phub-input-bg', `rgba(${inputRgb.r}, ${inputRgb.g}, ${inputRgb.b}, 0.92)`);
+  const vars = {
+    '--phub-bg': `rgba(${solidBg.r}, ${solidBg.g}, ${solidBg.b}, ${effectiveAlpha.toFixed(2)})`,
+    '--phub-text': `rgb(${textRgb.r}, ${textRgb.g}, ${textRgb.b})`,
+    '--phub-muted': `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, 0.64)`,
+    '--phub-subtle': `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, 0.45)`,
+    '--phub-surface': `rgba(${surfaceRgb.r}, ${surfaceRgb.g}, ${surfaceRgb.b}, 0.88)`,
+    '--phub-surface-hover': `rgba(${surfaceHoverRgb.r}, ${surfaceHoverRgb.g}, ${surfaceHoverRgb.b}, 0.92)`,
+    '--phub-header-bg': `rgba(${headerRgb.r}, ${headerRgb.g}, ${headerRgb.b}, 0.92)`,
+    '--phub-input-bg': `rgba(${inputRgb.r}, ${inputRgb.g}, ${inputRgb.b}, 0.92)`,
+    '--phub-card-tint': `rgba(${sharedTintRgb.r}, ${sharedTintRgb.g}, ${sharedTintRgb.b}, ${cardAlpha.toFixed(3)})`,
+    '--phub-editor-tint': `rgba(${sharedTintRgb.r}, ${sharedTintRgb.g}, ${sharedTintRgb.b}, ${editorAlpha.toFixed(3)})`,
+    '--phub-border': `rgba(${lineBaseRgb.r}, ${lineBaseRgb.g}, ${lineBaseRgb.b}, ${borderAlpha})`,
+    '--phub-border-soft': `rgba(${lineBaseRgb.r}, ${lineBaseRgb.g}, ${lineBaseRgb.b}, ${borderSoftAlpha})`,
+    '--phub-line-dashed': `rgba(${lineBaseRgb.r}, ${lineBaseRgb.g}, ${lineBaseRgb.b}, ${dashedAlpha})`,
+    '--phub-sep': `rgba(${lineBaseRgb.r}, ${lineBaseRgb.g}, ${lineBaseRgb.b}, ${sepAlpha})`,
+    '--phub-accent': `rgb(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b})`,
+    '--phub-accent-ink': `rgb(${accentInkRgb.r}, ${accentInkRgb.g}, ${accentInkRgb.b})`,
+    '--phub-accent-bg': `rgba(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}, ${isLight ? 0.11 : 0.14})`,
+  };
 
-  // 核心同源双阶微透色：名片框（~25%）与展开前编辑框（~15%）严格同一 RGB 颜色
-  s.setProperty(
-    '--phub-card-tint',
-    `rgba(${sharedTintRgb.r}, ${sharedTintRgb.g}, ${sharedTintRgb.b}, ${cardAlpha.toFixed(3)})`
-  );
-  s.setProperty(
-    '--phub-editor-tint',
-    `rgba(${sharedTintRgb.r}, ${sharedTintRgb.g}, ${sharedTintRgb.b}, ${editorAlpha.toFixed(3)})`
-  );
-
-  s.setProperty(
-    '--phub-border',
-    `rgba(${lineBaseRgb.r}, ${lineBaseRgb.g}, ${lineBaseRgb.b}, ${borderAlpha})`
-  );
-  s.setProperty(
-    '--phub-border-soft',
-    `rgba(${lineBaseRgb.r}, ${lineBaseRgb.g}, ${lineBaseRgb.b}, ${borderSoftAlpha})`
-  );
-  s.setProperty(
-    '--phub-line-dashed',
-    `rgba(${lineBaseRgb.r}, ${lineBaseRgb.g}, ${lineBaseRgb.b}, ${dashedAlpha})`
-  );
-  s.setProperty(
-    '--phub-sep',
-    `rgba(${lineBaseRgb.r}, ${lineBaseRgb.g}, ${lineBaseRgb.b}, ${sepAlpha})`
-  );
-
-  s.setProperty('--phub-accent', `rgb(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b})`);
-  s.setProperty('--phub-accent-ink', `rgb(${accentInkRgb.r}, ${accentInkRgb.g}, ${accentInkRgb.b})`);
-  s.setProperty(
-    '--phub-accent-bg',
-    `rgba(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}, ${isLight ? 0.11 : 0.14})`
-  );
+  cachedThemeResult = {
+    minAlpha,
+    colorMode,
+    vars,
+    ts: now,
+  };
+  applyThemeVarsMap(targetEl, colorMode, vars);
 }

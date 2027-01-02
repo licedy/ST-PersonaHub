@@ -28,8 +28,7 @@
   position: fixed;
   inset: 0;
   z-index: 9500;
-  background: rgba(10, 12, 18, 0.56);
-  backdrop-filter: blur(5px);
+  background: rgba(10, 12, 18, 0.62);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -107,6 +106,13 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.phub-modal-overlay[data-perf="1"] .phub-modal-dialog,
+[data-perf="1"] .phub-modal-dialog,
+.phub-entry-prompt-card[data-perf="1"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .phub-modal-header {

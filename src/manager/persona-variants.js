@@ -36,6 +36,9 @@ const ENTRY_PROMPT_DOM_ID = 'phub-variant-entry-prompt';
 let isInternalSyncing = false;
 let nativeWatchersBound = false;
 let entryPromptTimer = null;
+let manualNativeEditTimer = null;
+let liveSyncTimer = null;
+let pendingLiveSyncTask = null;
 let lastCheckedEntryChar = '';
 let lastCheckedEntryPersona = '';
 
@@ -146,13 +149,19 @@ export function setChatVariantOverride(avatarId, overrideValue, chatCompositeKey
  * 解析指定人设在当前角色与聊天上下文中应当生效的版本状态
  * 优先级：当前聊天临时指定 > 已启用且关联了当前角色的专属版本 > 默认通用原版
  */
-export function resolvePersonaVariantState(avatarId = '', snapshot = null) {
+export function resolvePersonaVariantState(avatarId = '', snapshot = null, contextHint = null) {
   const snap = snapshot || getNativePersonasSnapshot();
   const resolvedAvatarId = avatarId || snap.activeAvatar || DEFAULT_SINGLE_PERSONA_KEY;
   const key = normalizePersonaKey(resolvedAvatarId);
   const meta = getPersonaMeta(key);
-  const charName = getCurrentCharacterName();
-  const chatCompositeKey = getCurrentChatCompositeKey();
+  const charName =
+    contextHint && typeof contextHint.charName === 'string'
+      ? contextHint.charName
+      : getCurrentCharacterName();
+  const chatCompositeKey =
+    contextHint && typeof contextHint.chatCompositeKey === 'string'
+      ? contextHint.chatCompositeKey
+      : getCurrentChatCompositeKey();
   const baseText = getUniversalBaseDescription(key, snap);
   const variants = Array.isArray(meta.variants) ? meta.variants : [];
 
@@ -346,6 +355,75 @@ export function updateUniversalBaseDescription(newBaseText, targetAvatarId = '')
 }
 
 /**
+ * 主控台 / 全屏编辑器实时打字高性能同步：
+ * 1. 每次按键立即更新内存数据结构（专属版或通用原版）以及原生 #persona_description.value（跳过重型 DOM 事件与整树保存）；
+ * 2. 将触发酒馆原生分词统计的 input/change 事件及插件持久化保存合并防抖至 220ms 后执行；
+ * 3. 失焦、切页、关窗或发送聊天生成前调用 flushPendingPersonaEdits() 立即落盘，确保零延迟且绝不丢字。
+ */
+export function scheduleLivePersonaDescriptionSync({
+  description,
+  avatarId = '',
+  mode = 'base',
+  variantId = '',
+}) {
+  const text = typeof description === 'string' ? description : '';
+  const snap = getNativePersonasSnapshot();
+  const resolvedAvatarId = avatarId || snap.activeAvatar || '';
+  const key = normalizePersonaKey(resolvedAvatarId);
+  const meta = getPersonaMeta(key);
+
+  if (mode === 'variant' && variantId) {
+    const targetVar = meta.variants.find((v) => v.id === variantId);
+    if (targetVar) {
+      targetVar.description = text;
+      targetVar.updatedAt = Date.now();
+    }
+  } else {
+    meta.baseDescription = text;
+  }
+
+  // 立即静默同步内存字典与原生输入框值（不派发全局 input/change 事件，避免每次按键重算 Token 卡顿）
+  isInternalSyncing = true;
+  try {
+    writeActivePersonaDescription(text, resolvedAvatarId, {
+      dispatchDomEvents: false,
+      save: false,
+    });
+  } finally {
+    isInternalSyncing = false;
+  }
+
+  pendingLiveSyncTask = { text, resolvedAvatarId };
+  if (liveSyncTimer) {
+    clearTimeout(liveSyncTimer);
+  }
+  liveSyncTimer = setTimeout(() => {
+    flushPendingPersonaEdits();
+  }, 220);
+}
+
+export function flushPendingPersonaEdits() {
+  if (liveSyncTimer) {
+    clearTimeout(liveSyncTimer);
+    liveSyncTimer = null;
+  }
+  if (!pendingLiveSyncTask) return;
+  const { text, resolvedAvatarId } = pendingLiveSyncTask;
+  pendingLiveSyncTask = null;
+
+  isInternalSyncing = true;
+  try {
+    writeActivePersonaDescription(text, resolvedAvatarId, {
+      dispatchDomEvents: true,
+      save: false,
+    });
+  } finally {
+    isInternalSyncing = false;
+  }
+  saveSettings('live-persona-edit-flushed', { silent: true });
+}
+
+/**
  * 新增或更新某人设下的角色专属覆盖版本，并自动执行当前上下文覆盖同步
  */
 export function upsertPersonaVariant(avatarId, rawVariant) {
@@ -504,7 +582,9 @@ function showEnableVariantEntryPrompt({
   const card = document.createElement('div');
   card.id = ENTRY_PROMPT_DOM_ID;
   card.className = 'phub-entry-prompt-card';
-  applyAdaptiveThemeVars(card, getSettings().ui || {});
+  const uiCfg = getSettings().ui || {};
+  card.dataset.perf = uiCfg.highPerfMode !== false ? '1' : '0';
+  applyAdaptiveThemeVars(card, uiCfg);
 
   const reasonHint = isChatForcedBase
     ? '（当前聊天此前已临时锁定使用通用原版）'
@@ -640,30 +720,41 @@ export function initNativePersonaVariantWatchers() {
   if (nativeWatchersBound || typeof document === 'undefined') return;
   nativeWatchersBound = true;
 
-  // 1. 监听原生 #persona_description 的手动编辑（事件委托兼容面板重绘）
-  const handleManualTextareaEdit = (e) => {
-    if (isInternalSyncing) return;
-    const target = e.target;
-    if (!target || target.id !== 'persona_description') return;
-
+  // 1. 监听原生 #persona_description 的手动编辑（事件委托兼容面板重绘，防抖写回减轻连续打字开销）
+  const commitNativeTextareaValue = (newVal) => {
     const snap = getNativePersonasSnapshot();
     const key = normalizePersonaKey(snap.activeAvatar);
     const meta = getPersonaMeta(key);
-    const newVal = target.value;
 
     if (meta.appliedVariantId) {
       const activeVar = meta.variants.find((v) => v.id === meta.appliedVariantId);
       if (activeVar) {
         activeVar.description = newVal;
         activeVar.updatedAt = Date.now();
-        getSTContext()?.saveSettingsDebounced?.();
+        saveSettings('native-textarea-variant-sync', { silent: true });
         return;
       }
     }
 
     if (meta.variants.length > 0) {
       meta.baseDescription = newVal;
-      getSTContext()?.saveSettingsDebounced?.();
+      saveSettings('native-textarea-base-sync', { silent: true });
+    }
+  };
+
+  const handleManualTextareaEdit = (e) => {
+    if (isInternalSyncing) return;
+    const target = e.target;
+    if (!target || target.id !== 'persona_description') return;
+    const newVal = target.value;
+
+    clearTimeout(manualNativeEditTimer);
+    if (e.type === 'change') {
+      commitNativeTextareaValue(newVal);
+    } else {
+      manualNativeEditTimer = setTimeout(() => {
+        commitNativeTextareaValue(newVal);
+      }, 180);
     }
   };
 

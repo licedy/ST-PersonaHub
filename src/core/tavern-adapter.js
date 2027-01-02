@@ -243,6 +243,15 @@ let cachedScriptMod = null;
 let cachedPopupMod = null;
 const avatarCacheBustMap = new Map();
 
+let cachedPersonasSnapshot = null;
+let cachedPersonasSnapshotAt = 0;
+const SNAPSHOT_CACHE_TTL_MS = 40;
+
+export function invalidatePersonasSnapshotCache() {
+  cachedPersonasSnapshot = null;
+  cachedPersonasSnapshotAt = 0;
+}
+
 async function loadNativePersonasModule() {
   if (cachedPersonasMod) return cachedPersonasMod;
   try {
@@ -292,7 +301,15 @@ function buildMultipartHeaders(ctx) {
  * - powerUserSettings.default_persona: avatarFile
  * - chatMetadata.persona: 当前聊天绑定的 avatarFile
  */
-export function getNativePersonasSnapshot() {
+export function getNativePersonasSnapshot(forceRefresh = false) {
+  const now = Date.now();
+  if (
+    !forceRefresh &&
+    cachedPersonasSnapshot &&
+    now - cachedPersonasSnapshotAt < SNAPSHOT_CACHE_TTL_MS
+  ) {
+    return cachedPersonasSnapshot;
+  }
   const ctx = getSTContext();
   const pu = ctx?.powerUserSettings || globalThis.power_user || {};
   const personasMap = pu.personas && typeof pu.personas === 'object' ? pu.personas : {};
@@ -395,7 +412,7 @@ export function getNativePersonasSnapshot() {
       : null;
   const activeTokenCount = tokenSpan ? Number(tokenSpan.textContent) || 0 : 0;
 
-  return {
+  const snapshotResult = {
     activeAvatar,
     activeName: (activeAvatar && personasMap[activeAvatar]) || ctx?.name1 || 'User',
     activeDescription,
@@ -406,12 +423,16 @@ export function getNativePersonasSnapshot() {
     hasActiveCharOrGroup: Boolean(currentCharAvatar || currentGroupId),
     items,
   };
+  cachedPersonasSnapshot = snapshotResult;
+  cachedPersonasSnapshotAt = now;
+  return snapshotResult;
 }
 
 export function bumpAvatarThumbnailCache(avatarId = '') {
   const target = avatarId || getNativePersonasSnapshot().activeAvatar;
   if (target) {
     avatarCacheBustMap.set(target, Date.now());
+    invalidatePersonasSnapshotCache();
   }
 }
 
@@ -420,16 +441,19 @@ export function bumpAvatarThumbnailCache(avatarId = '') {
  */
 export async function selectNativePersona(avatarId) {
   if (!avatarId || typeof document === 'undefined') return false;
+  invalidatePersonasSnapshotCache();
   const card = document.querySelector(
     `#user_avatar_block .avatar-container[data-avatar-id="${CSS.escape(avatarId)}"]`
   );
   if (card) {
     card.click();
+    invalidatePersonasSnapshotCache();
     return true;
   }
   const personasModule = await loadNativePersonasModule();
   if (typeof personasModule?.setUserAvatar === 'function') {
     await personasModule.setUserAvatar(avatarId);
+    invalidatePersonasSnapshotCache();
     return true;
   }
   return false;
@@ -438,7 +462,12 @@ export async function selectNativePersona(avatarId) {
 /**
  * 将文本写回当前激活的 User Persona 描述框并触发酒馆原生保存
  */
-export function writeActivePersonaDescription(newDescription, targetAvatarId = '') {
+export function writeActivePersonaDescription(
+  newDescription,
+  targetAvatarId = '',
+  options = {}
+) {
+  const { dispatchDomEvents = true, save = true } = options || {};
   const ctx = getSTContext();
   const pu = ctx?.powerUserSettings || globalThis.power_user;
   const snapshot = getNativePersonasSnapshot();
@@ -459,12 +488,17 @@ export function writeActivePersonaDescription(newDescription, targetAvatarId = '
     const textarea = document.querySelector('#persona_description');
     if (textarea) {
       textarea.value = newDescription;
-      textarea.dispatchEvent(new Event('input', { bubbles: true }));
-      textarea.dispatchEvent(new Event('change', { bubbles: true }));
+      if (dispatchDomEvents) {
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        textarea.dispatchEvent(new Event('change', { bubbles: true }));
+      }
     }
   }
 
-  ctx?.saveSettingsDebounced?.();
+  invalidatePersonasSnapshotCache();
+  if (save) {
+    ctx?.saveSettingsDebounced?.();
+  }
   return true;
 }
 
@@ -489,9 +523,10 @@ export async function toggleNativePersonaLock(scope, targetAvatarId = '') {
     await new Promise((r) => setTimeout(r, 50));
   }
 
-  const freshSnap = getNativePersonasSnapshot();
+  const freshSnap = getNativePersonasSnapshot(true);
   const item = freshSnap.items.find((x) => x.avatarId === avatarId);
   const personasMod = await loadNativePersonasModule();
+  invalidatePersonasSnapshotCache();
 
   if (scope === 'default') {
     const nextLocked = freshSnap.defaultAvatar !== avatarId;
@@ -621,6 +656,7 @@ export async function renameNativePersona(avatarId, newDisplayName) {
     }
   }
 
+  invalidatePersonasSnapshotCache();
   ctx?.saveSettingsDebounced?.();
   return cleanName;
 }
@@ -682,6 +718,7 @@ export function updateNativePersonaDescriptor(avatarId, patch = {}) {
     }
   }
 
+  invalidatePersonasSnapshotCache();
   ctx?.saveSettingsDebounced?.();
   return true;
 }
@@ -797,6 +834,7 @@ export async function createOrDuplicateNativePersona(
   if (!snapshot.activeAvatar) {
     writeActivePersonaDescription(descriptionText || '', newAvatarId);
   }
+  invalidatePersonasSnapshotCache();
   ctx?.saveSettingsDebounced?.();
   return newAvatarId;
 }
@@ -879,6 +917,7 @@ export async function deleteNativePersona(avatarId) {
     await selectNativePersona(nextAvatar);
   }
 
+  invalidatePersonasSnapshotCache();
   ctx?.saveSettingsDebounced?.();
   return { deletedId: target, nextAvatar };
 }
@@ -1032,6 +1071,7 @@ function refreshNativeDomAvatarCache(avatarId) {
   if (typeof document === 'undefined' || !avatarId) return;
   const ts = Date.now();
   avatarCacheBustMap.set(avatarId, ts);
+  invalidatePersonasSnapshotCache();
   const enc = encodeURIComponent(avatarId);
   document
     .querySelectorAll('#user_avatar_block img, #chat .mes[is_user="true"] .avatar img')

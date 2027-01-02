@@ -1187,7 +1187,7 @@
       <a href="#install-guide">酒馆原生加载</a>
       <a href="#compat-note">共享渠道协议</a>
     </nav>
-    <a href="#release-highlights" class="primary-ver-link">当前版本 <span id="plugin-version">v0.1.14</span></a>
+    <a href="#release-highlights" class="primary-ver-link">当前版本 <span id="plugin-version">v0.1.15</span></a>
   </header>
 
   <main class="page-shell" id="preview-stage">
@@ -1223,16 +1223,16 @@
 
     <section class="release-notes" id="release-highlights">
       <article class="note-block">
-        <h3>01. AI 润色页手机端信笺风重构</h3>
-        <p>顶部收敛为单行「从零生成 丨 润色扩写 · 模板 丨 草稿」；参考源默认收起为单行摘要卡，输入卡与结果卡采用同源 25%/15% 微透底色与虚线分隔，新增全视口「放大编辑」。</p>
+        <h3>01. 启动懒挂载与草稿独立存储瘦身</h3>
+        <p>酒馆启动抽屉收起时零重型 DOM 构建，打开抽屉时按需挂载；将 AI 草稿箱历史无损分离至独立 localStorage，大幅减轻宿主全局 settings.json 读写负担。</p>
       </article>
       <article class="note-block" id="install-guide">
-        <h3>02. 顶栏状态单行锁定与零溢出</h3>
-        <p>修复 AI 运行时顶栏状态标签竖排折成 6 行撑爆顶栏的问题，收敛为紧凑单行微标；底部操作按钮与世界书下拉框彻底防横向溢出。</p>
+        <h3>02. 输入法友好防抖与 60fps 流式限流</h3>
+        <p>人设搜索升级为局部列表增量刷新，完美保留输入框焦点与中文拼音输入组合态；实时编辑高频防抖写回，AI 流式输出按 requestAnimationFrame 帧率合并刷新。</p>
       </article>
       <article class="note-block" id="compat-note">
-        <h3>03. 设置页共享渠道卡片双行防重叠</h3>
-        <p>柏宝箱/柏宝书共享渠道卡片拆分为「渠道名 + 测速 丨 编辑」与虚线下方的模型/地址省略行，长模型名与 URL 绝不再与按钮重叠。</p>
+        <h3>03. 单文件零瀑布样式与高性能渲染模式</h3>
+        <p>合并直出根级 style.css 消除 4 层 @import 串行阻塞；默认启用高性能模式（关闭毛玻璃合成层，设置页可随时切换）并为离屏人设卡片开启 content-visibility 渲染裁剪。</p>
       </article>
     </section>
 

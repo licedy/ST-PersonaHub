@@ -133,65 +133,112 @@ export function countEnabledPatches(binding, library = []) {
 
 /**
  * 行级 LCS 差异计算（供微调预览与生成润色对比共用）
+ * 先剥离首尾完全一致的公共前后缀行，仅对中间变更区间构建 DP 矩阵，结果 100% 等价且大幅降低内存与耗时。
  */
 export function computeLineDiff(oldText = '', newText = '') {
-  const oldLines = String(oldText).replace(/\r\n/g, '\n').split('\n');
-  const newLines = String(newText).replace(/\r\n/g, '\n').split('\n');
+  const normOld = String(oldText).replace(/\r\n/g, '\n');
+  const normNew = String(newText).replace(/\r\n/g, '\n');
+  if (normOld === normNew) {
+    return normNew.split('\n').map((text) => ({ type: 'same', text }));
+  }
+
+  const oldLines = normOld.split('\n');
+  const newLines = normNew.split('\n');
   const oldTrimmed = oldLines.map((l) => l.trimEnd());
   const newTrimmed = newLines.map((l) => l.trimEnd());
-  const m = oldLines.length;
-  const n = newLines.length;
+  const totalM = oldLines.length;
+  const totalN = newLines.length;
 
-  const dp = Array.from({ length: m + 1 }, () => new Int32Array(n + 1));
-  for (let i = 1; i <= m; i += 1) {
-    for (let j = 1; j <= n; j += 1) {
-      if (oldTrimmed[i - 1] === newTrimmed[j - 1]) {
-        dp[i][j] = dp[i - 1][j - 1] + 1;
+  let prefixLen = 0;
+  const minLen = Math.min(totalM, totalN);
+  while (prefixLen < minLen && oldTrimmed[prefixLen] === newTrimmed[prefixLen]) {
+    prefixLen += 1;
+  }
+
+  let suffixLen = 0;
+  while (
+    suffixLen < minLen - prefixLen &&
+    oldTrimmed[totalM - 1 - suffixLen] === newTrimmed[totalN - 1 - suffixLen]
+  ) {
+    suffixLen += 1;
+  }
+
+  const chunks = [];
+  for (let p = 0; p < prefixLen; p += 1) {
+    chunks.push({ type: 'same', text: newLines[p] });
+  }
+
+  const midOldLines = oldLines.slice(prefixLen, totalM - suffixLen);
+  const midNewLines = newLines.slice(prefixLen, totalN - suffixLen);
+  const midOldTrimmed = oldTrimmed.slice(prefixLen, totalM - suffixLen);
+  const midNewTrimmed = newTrimmed.slice(prefixLen, totalN - suffixLen);
+  const m = midOldLines.length;
+  const n = midNewLines.length;
+
+  if (m === 0 && n > 0) {
+    for (let k = 0; k < n; k += 1) {
+      chunks.push({ type: 'added', text: midNewLines[k] });
+    }
+  } else if (n === 0 && m > 0) {
+    for (let k = 0; k < m; k += 1) {
+      chunks.push({ type: 'removed', text: midOldLines[k] });
+    }
+  } else if (m > 0 && n > 0) {
+    const dp = Array.from({ length: m + 1 }, () => new Int32Array(n + 1));
+    for (let i = 1; i <= m; i += 1) {
+      for (let j = 1; j <= n; j += 1) {
+        if (midOldTrimmed[i - 1] === midNewTrimmed[j - 1]) {
+          dp[i][j] = dp[i - 1][j - 1] + 1;
+        } else {
+          dp[i][j] = dp[i - 1][j] >= dp[i][j - 1] ? dp[i - 1][j] : dp[i][j - 1];
+        }
+      }
+    }
+
+    const lcs = [];
+    let i = m;
+    let j = n;
+    while (i > 0 && j > 0) {
+      if (midOldTrimmed[i - 1] === midNewTrimmed[j - 1]) {
+        lcs.push(midNewTrimmed[j - 1]);
+        i -= 1;
+        j -= 1;
+      } else if (dp[i - 1][j] > dp[i][j - 1]) {
+        i -= 1;
       } else {
-        dp[i][j] = dp[i - 1][j] >= dp[i][j - 1] ? dp[i - 1][j] : dp[i][j - 1];
+        j -= 1;
+      }
+    }
+    lcs.reverse();
+
+    let oi = 0;
+    let ni = 0;
+    let li = 0;
+
+    while (oi < m || ni < n) {
+      if (
+        li < lcs.length &&
+        oi < m &&
+        ni < n &&
+        midOldTrimmed[oi] === lcs[li] &&
+        midNewTrimmed[ni] === lcs[li]
+      ) {
+        chunks.push({ type: 'same', text: midNewLines[ni] });
+        oi += 1;
+        ni += 1;
+        li += 1;
+      } else if (oi < m && (li >= lcs.length || midOldTrimmed[oi] !== lcs[li])) {
+        chunks.push({ type: 'removed', text: midOldLines[oi] });
+        oi += 1;
+      } else if (ni < n && (li >= lcs.length || midNewTrimmed[ni] !== lcs[li])) {
+        chunks.push({ type: 'added', text: midNewLines[ni] });
+        ni += 1;
       }
     }
   }
 
-  const lcs = [];
-  let i = m;
-  let j = n;
-  while (i > 0 && j > 0) {
-    if (oldTrimmed[i - 1] === newTrimmed[j - 1]) {
-      lcs.unshift(newTrimmed[j - 1]);
-      i -= 1;
-      j -= 1;
-    } else if (dp[i - 1][j] > dp[i][j - 1]) {
-      i -= 1;
-    } else {
-      j -= 1;
-    }
-  }
-
-  const chunks = [];
-  let oi = 0;
-  let ni = 0;
-  let li = 0;
-
-  while (oi < m || ni < n) {
-    if (
-      li < lcs.length &&
-      oi < m &&
-      ni < n &&
-      oldTrimmed[oi] === lcs[li] &&
-      newTrimmed[ni] === lcs[li]
-    ) {
-      chunks.push({ type: 'same', text: newLines[ni] });
-      oi += 1;
-      ni += 1;
-      li += 1;
-    } else if (oi < m && (li >= lcs.length || oldTrimmed[oi] !== lcs[li])) {
-      chunks.push({ type: 'removed', text: oldLines[oi] });
-      oi += 1;
-    } else if (ni < n && (li >= lcs.length || newTrimmed[ni] !== lcs[li])) {
-      chunks.push({ type: 'added', text: newLines[ni] });
-      ni += 1;
-    }
+  for (let s = totalN - suffixLen; s < totalN; s += 1) {
+    chunks.push({ type: 'same', text: newLines[s] });
   }
 
   return chunks;

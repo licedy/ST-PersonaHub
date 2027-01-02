@@ -22,6 +22,7 @@ import {
   syncPersonaVariantsWithContext,
   shouldSkipCharPatchesDueToVariant,
   onCharacterOrChatEntryChanged,
+  flushPendingPersonaEdits,
 } from '../manager/persona-variants.js';
 
 let hooksInitialized = false;
@@ -53,7 +54,8 @@ function replaceInMessagesArray(messages, originalExpanded, patchedText) {
 }
 
 function computeCurrentPatchPair() {
-  // 生成前静默确保当前激活人设的专属覆盖版或通用原版已准确就位
+  // 生成前先落盘可能处于防抖窗口期的人设编辑，再静默确保当前激活人设的专属覆盖版或通用原版准确就位
+  flushPendingPersonaEdits();
   syncPersonaVariantsWithContext('silent');
 
   const settings = getSettings();
@@ -139,16 +141,15 @@ export function initTweakerHooks() {
 
   hooksInitialized = true;
 
-  // 0 刷新监听聊天/角色切换与设置变更：先完成专属人设版本自动替换/还原，再刷新所有 UI 状态与进卡专属版本检测提示
+  // 0 刷新监听聊天/角色切换：先完成专属人设版本自动替换/还原，再刷新 UI 状态与进卡专属版本检测提示
+  // 注：不再监听全局 SETTINGS_UPDATED，避免其他插件高频调用 saveSettingsDebounced 时引发连带重绘风暴
   if (et.CHAT_CHANGED) {
     es.on(et.CHAT_CHANGED, () => {
+      flushPendingPersonaEdits();
       syncPersonaVariantsWithContext('chat-changed');
       onCharacterOrChatEntryChanged();
       emitContextRefresh('chat-changed');
     });
-  }
-  if (et.SETTINGS_UPDATED) {
-    es.on(et.SETTINGS_UPDATED, () => emitContextRefresh('st-settings-updated'));
   }
 
   // 原生生成前提示词无损补丁替换（兼容 Chat Completion 与 Text Completion）
